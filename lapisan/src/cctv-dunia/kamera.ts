@@ -23,6 +23,8 @@ export interface Indeks {
   /** 0 foto, 1 video, 2 tautan. */
   jenis: Uint8Array;
   negara: Negara[];
+  /** Banyaknya negara dan wilayah yang punya kode sendiri (label seperti "Middle East" tidak dihitung). */
+  jumlahNegara: number;
   /** Nomor kamera per negara. */
   perNegara: Map<string, number[]>;
 }
@@ -52,7 +54,7 @@ export function buatIndeks(kamera: Kamera[]): Indeks {
   const negara = [...perNegara].map(([kunci, daftar]) => ({
     kode: kodeNegara(semua[daftar[0]].country), label: kunci, jumlah: daftar.length, video: daftar.reduce((n, i) => n + (jenis[i] === 1 ? 1 : 0), 0),
   })).sort((a, b) => b.jumlah - a.jumlah);
-  return { semua, lat, lng, jenis, negara, perNegara };
+  return { semua, lat, lng, jenis, negara, jumlahNegara: negara.filter(n => n.kode).length, perNegara };
 }
 
 /** Zoom supaya sekumpulan titik muat di layar selebar ±900 px (HP: ±360 px). */
@@ -182,10 +184,10 @@ export function dadu(benih: number): () => number {
 
 const simpanPilihan = new WeakMap<Indeks, Map<string, Dekat[]>>();
 /** Pilihan untuk tampilan seluruh bumi: satu siaran video per negara, berganti tiap hari, tempat yang ramai lebih dulu. */
-export function pilihanHari(ix: Indeks, n: number, dahulukan: string | null, benih = Math.floor(Date.now() / 864e5)): Dekat[] {
+export function pilihanHari(ix: Indeks, n: number, benih = Math.floor(Date.now() / 864e5)): Dekat[] {
   let peta = simpanPilihan.get(ix);
   if (!peta) simpanPilihan.set(ix, (peta = new Map()));
-  const kunci = `${n}|${dahulukan}|${benih}`, ada = peta.get(kunci);
+  const kunci = `${n}|${benih}`, ada = peta.get(kunci);
   if (ada) return ada;
   const r = dadu(benih);
   const calon: { i: number; v: number }[] = [];
@@ -196,9 +198,8 @@ export function pilihanHari(ix: Indeks, n: number, dahulukan: string | null, ben
       const k = ix.semua[i], v = (idYouTube(k) ? 3 : k.feed_url ? 2 : 1) + r() * 0.9;
       if (v > v1) { dua = satu; v2 = v1; satu = i; v1 = v; } else if (v > v2) { dua = i; v2 = v; }
     }
-    const tambah = ng.label === dahulukan ? 10 : 0;
-    if (satu >= 0) calon.push({ i: satu, v: v1 + tambah });
-    if (dua >= 0) calon.push({ i: dua, v: v2 - 4 + tambah });
+    if (satu >= 0) calon.push({ i: satu, v: v1 });
+    if (dua >= 0) calon.push({ i: dua, v: v2 - 4 });
   }
   const hasil = calon.sort((x, y) => y.v - x.v).slice(0, n).map(({ i }) => ({ kamera: ix.semua[i], km: 0 }));
   peta.set(kunci, hasil);

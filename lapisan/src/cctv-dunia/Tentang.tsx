@@ -11,11 +11,11 @@ const OSIRIS = 'https://github.com/simplifaisoul/osiris';
 const SITUS = 'https://github.com/serfusion/Project-CCTV-Dunia';
 const PETA = [
   ['OpenStreetMap', 'https://www.openstreetmap.org/copyright'], ['OpenFreeMap', 'https://openfreemap.org'], ['OpenMapTiles', 'https://openmaptiles.org'],
-  ['Esri World Imagery', 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9'], ['GeoNames', 'https://www.geonames.org'],
+  ['Esri World Imagery', 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9'], ['GeoNames (CC BY 4.0)', 'https://www.geonames.org'], ['Wikipedia', 'https://www.wikipedia.org'], ['Wikidata', 'https://www.wikidata.org'],
 ] as const;
 const Tautan = ({ ke, children }: { ke: string; children: string }) => <a href={ke} target="_blank" rel="noopener noreferrer">{children}<ArrowUpRight aria-hidden /></a>;
 
-export default function Tentang({ jumlah, onTutup }: { jumlah: number; onTutup: () => void }) {
+export default function Tentang({ jumlah, negara, onTutup }: { jumlah: number; negara: number; onTutup: () => void }) {
   const { t, angka, bahasa } = useBahasa();
   const kotak = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -39,14 +39,15 @@ export default function Tentang({ jumlah, onTutup }: { jumlah: number; onTutup: 
         <button type="button" className="cd-ikon cd-tutup" aria-label={t('tutup')} onClick={onTutup}><X aria-hidden /></button>
         <span className="cd-merek-ikon besar"><Cctv aria-hidden /></span>
         <h2 id="cd-tentang-judul">{t('tentangJudul')}</h2>
-        <p>{t('tentangIsi', { n: angka(jumlah || 68_000) })}</p>
+        <p>{t('tentangIsi', { n: angka(jumlah || 82_000), m: angka(negara || 109) })}</p>
         <h3>{t('mesinJudul')}</h3>
         <p>{t('mesinIsi')}</p>
-        <p className="cd-tautan"><Tautan ke={OSIRIS}>{t('lihatKode')}</Tautan><Tautan ke={SITUS}>{t('kodeSitus')}</Tautan></p>
+        <p className="cd-tautan"><Tautan ke={OSIRIS}>{t('lihatKode')}</Tautan><Tautan ke={SITUS}>{t('kodeSitus')}</Tautan><Tautan ke="/docs">{t('dokumentasi')}</Tautan></p>
         <h3>{t('gambarJudul')}</h3>
         <p>{t('gambarIsi')}</p>
         <h3>{t('privasiJudul')}</h3>
         <p>{t('privasiIsi')}</p>
+        <p className="cd-tautan"><Tautan ke="/privacy">{t('privasiOsiris')}</Tautan></p>
         <h3>{t('petaJudul')}</h3>
         <p className="cd-tautan">{PETA.map(([n, u]) => <Tautan key={n} ke={u}>{n}</Tautan>)}</p>
         <footer>{VERSI.osiris && <a href={`${OSIRIS}/commit/${VERSI.osiris}`} target="_blank" rel="noopener noreferrer">{t('versi', { x: `${VERSI.osiris.slice(0, 7)}${tanggal ? `, ${tanggal}` : ''}` })}</a>}<span className="cd-pintasan">{t('pintasan')}</span></footer>

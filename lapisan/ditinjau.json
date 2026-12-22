@@ -14,8 +14,5 @@
   "public/sitemap.xml": "fa3db9a41b8cb86ad51886b755cda0539de2442710d9a93b23e4628046ed3a96",
   "src/app/favicon.ico": "4d6c2e9cc8c0fb7cedc5ad4c28f23de521f07aae7813e2373044ffde73b7fa4c",
   "src/app/layout.tsx": "76c18747c26fbd02955a3222bf61c2da95edc33e160ebc06c66781896e87b11f",
-  "src/components/GlobalStatusBar.tsx": "929a7ae7838bd575c51579b04067d38d7a635f3316029aa335dfa671eb39c10b",
-  "src/components/SupportMenu.tsx": "3e4096db04b76057be72f28bd466cea165bde1d2a86c209a604a5489a1a10808",
-  "src/components/TokenPanel.tsx": "78e23c5b41d8fbbc88a7be088d495a40210a66b12734e7243e9931cae140b77b",
   "src/middleware.ts": "acd19d981121ef248fc619a3ccf8abe8fc7df6ca161c0dabdb8697d7bf7cb0a0"
 }

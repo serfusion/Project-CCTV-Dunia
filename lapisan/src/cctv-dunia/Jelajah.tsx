@@ -15,6 +15,7 @@ interface Props {
   hp: boolean;
   onPergi: (t: Tujuan) => void;
   onKamera: (k: Kamera) => void;
+  onDunia: () => void;
   onDekat: () => void;
   onAcak: () => void;
   onTutup: () => void;
@@ -36,7 +37,7 @@ const Bendera = ({ kode }: { kode: string | null }) => { const b = bendera(kode)
 
 const SEKALI = 60;
 
-export default function Jelajah({ ix, pusat, hp, onPergi, onKamera, onDekat, onAcak, onTutup }: Props) {
+export default function Jelajah({ ix, pusat, hp, onPergi, onKamera, onDunia, onDekat, onAcak, onTutup }: Props) {
   const { t, bahasa, angka } = useBahasa();
   const [q, setQ] = useState('');
   const [negara, setNegara] = useState<string | null>(null);
@@ -139,8 +140,9 @@ export default function Jelajah({ ix, pusat, hp, onPergi, onKamera, onDekat, onA
                 <motion.button type="button" whileTap={{ scale: 0.96 }} transition={PEGAS.press} onClick={onDekat}><LocateFixed aria-hidden />{t('dekatSaya')}</motion.button>
                 <motion.button type="button" whileTap={{ scale: 0.96 }} transition={PEGAS.press} onClick={onAcak} disabled={!ix}><Dices aria-hidden />{t('acak')}</motion.button>
               </div>
-              <h3>{t('negara')}</h3>
-              <ul>{daftarNegara.map((n, u) => <Baris key={n.label} i={u} ikon={<Bendera kode={n.kode} />} nama={n.nama} angka={angka(n.jumlah)} lanjut onClick={() => pindah(n.label)} />)}</ul>
+              <ul><Baris i={0} ikon={<Globe className="cd-aksen" aria-hidden />} nama={t('seluruhDunia')} angka={ix ? angka(ix.semua.length) : undefined} onClick={onDunia} /></ul>
+              <h3>{t('negara')}<small>{ix ? angka(ix.jumlahNegara) : ''}</small></h3>
+              <ul>{daftarNegara.map((n, u) => <Baris key={n.label} i={u + 1} ikon={<Bendera kode={n.kode} />} nama={n.nama} angka={angka(n.jumlah)} lanjut onClick={() => pindah(n.label)} />)}</ul>
             </motion.div>
           )}
         </AnimatePresence>

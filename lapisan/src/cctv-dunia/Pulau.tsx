@@ -9,7 +9,7 @@ import { ISI, KURVA, PEGAS } from './gerak';
 export type Keadaan =
   | { jenis: 'merek' }
   | { jenis: 'memuat' }
-  | { jenis: 'dunia'; n: number }
+  | { jenis: 'dunia'; n: number; negara: number }
   | { jenis: 'tempat'; nama: string; n: number }
   | { jenis: 'menuju'; nama: string }
   | { jenis: 'kabar'; teks: string; awas?: boolean };
@@ -32,7 +32,7 @@ function Wujud({ k }: { k: Keadaan }) {
   switch (k.jenis) {
     case 'merek': return <><span className="cd-merek-ikon"><Cctv aria-hidden /></span><span className="cd-p-merek"><b>CCTV Dunia</b><small>{t('tagline')}</small></span></>;
     case 'memuat': return <><LoaderCircle className="cd-putar" aria-hidden /><b>{t('memuat')}</b></>;
-    case 'dunia': return <><i className="cd-titik" /><b><Angka n={k.n} /> {t('kamera')}</b><Search className="cd-redup" aria-hidden /></>;
+    case 'dunia': return <><i className="cd-titik" /><b><Angka n={k.n} /> {t('kamera')}</b><span className="cd-redup"><Angka n={k.negara} /> {t('negaraN')}</span><Search className="cd-redup" aria-hidden /></>;
     case 'tempat': return <><MapPin className="cd-aksen" aria-hidden /><b className="cd-p-nama">{k.nama}</b><span className="cd-redup"><Angka n={k.n} /></span></>;
     case 'menuju': return <><Navigation className="cd-aksen cd-luncur" aria-hidden /><b className="cd-p-nama">{t('menuju', { x: k.nama })}</b></>;
     case 'kabar': return <>{k.awas ? <TriangleAlert className="cd-awas" aria-hidden /> : <Info className="cd-aksen" aria-hidden />}<b>{k.teks}</b></>;

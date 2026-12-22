@@ -49,12 +49,63 @@ export const tenang = () => typeof window !== 'undefined' && window.matchMedia('
 const halus = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Terbang dengan lama yang mengikuti jaraknya: lompatan dekat singkat, antarbenua tenang. */
-export function terbang(peta: Peta, ke: { lat: number; lng: number; zoom: number }, ruang: Ruang) {
+export function terbang(peta: Peta, { lat, lng, ...ke }: { lat: number; lng: number; zoom: number; bearing?: number; pitch?: number }, ruang: Ruang) {
   const c = peta.getCenter();
-  const jauh = Math.hypot(ke.lat - c.lat, ((ke.lng - c.lng + 540) % 360) - 180);
+  const jauh = Math.hypot(lat - c.lat, ((lng - c.lng + 540) % 360) - 180);
   const lama = Math.min(3400, 850 + Math.sqrt(jauh) * 210 + Math.abs(ke.zoom - peta.getZoom()) * 90);
-  if (tenang()) peta.jumpTo({ center: [ke.lng, ke.lat], zoom: ke.zoom, padding: ruang });
-  else peta.flyTo({ center: [ke.lng, ke.lat], zoom: ke.zoom, duration: lama, curve: 1.5, easing: halus, padding: ruang, essential: true });
+  if (tenang()) peta.jumpTo({ center: [lng, lat], ...ke, padding: ruang });
+  else peta.flyTo({ center: [lng, lat], ...ke, duration: lama, curve: 1.5, easing: halus, padding: ruang, essential: true });
+}
+
+/**
+ * Zoom yang memperlihatkan seluruh bumi di bagian layar yang tidak tertutup, dari HP kecil sampai layar lebar. Kamera MapLibre
+ * berada 1,5 kali tinggi layar di atas permukaan, jadi bola yang terlihat sedikit lebih kecil daripada ukurannya di peta.
+ */
+function zoomDunia(peta: Peta, ruang: Ruang, lat: number): number {
+  const w = window.innerWidth, h = window.innerHeight, bebas = { w: w - ruang.left - ruang.right, h: h - ruang.top - ruang.bottom };
+  if (peta.getProjection()?.type === 'mercator') return Math.min(2.6, Math.max(1, Math.log2(bebas.w / 512)));
+  const jari = Math.max(Math.min(bebas.w * 0.47, bebas.h * 0.45), Math.min(w, h) * 0.3), kamera = h * 1.5;
+  const s = Math.sin(Math.atan(jari / kamera));
+  return Math.log2((((kamera * s) / (1 - s)) * 2 * Math.PI * Math.cos((lat * Math.PI) / 180)) / 512);
+}
+
+/** Seluruh bumi, utuh. `langsung` dipakai di balik layar pembuka: letak akhirnya sudah terpasang sebelum bumi terlihat. */
+export function lihatDunia(peta: Peta, ruang: Ruang, langsung = false) {
+  const lat = 20, zoom = zoomDunia(peta, ruang, lat);
+  if (peta.getMinZoom() > zoom) peta.setMinZoom(zoom);
+  if (langsung) { peta.jumpTo({ zoom, padding: ruang }); return; }
+  terbang(peta, { lat, lng: peta.getCenter().lng, zoom, bearing: 0, pitch: Math.min(20, peta.getPitch()) }, ruang);
+}
+
+/** Jarak yang sudah ditempuh pada waktu t (0–1): mulai pelan, laju tetap, lalu berhenti pelan. */
+const putaran = (t: number, naik = 0.08, turun = 0.16) => {
+  const v = 1 / (1 - (naik + turun) / 2);
+  return t < naik ? (v * t * t) / (2 * naik) : t < 1 - turun ? v * (t - naik / 2) : 1 - (v * (1 - t) ** 2) / (2 * turun);
+};
+
+/** Bumi berputar pelan satu kali saat halaman terbuka, supaya yang terlihat seluruh dunia. Mengembalikan penghentinya. */
+export function putarBumi(peta: Peta, lama = 42_000): () => void {
+  if (tenang()) return () => {};
+  const BAGIAN = 3;
+  let batal = false, gambar = 0;
+  // Peta selalu memilih jalan terpendek, jadi satu putaran penuh dibagi tiga.
+  const jalan = (n: number) => {
+    const c = peta.getCenter(), dari = putaran(n / BAGIAN), jauh = putaran((n + 1) / BAGIAN) - dari, mulai = performance.now();
+    peta.once('moveend', () => { if (!batal && n + 1 < BAGIAN && performance.now() - mulai > lama / BAGIAN - 250) jalan(n + 1); });
+    peta.easeTo({ center: [c.lng - 360 * jauh, c.lat], duration: lama / BAGIAN, easing: t => (putaran((n + t) / BAGIAN) - dari) / jauh });
+  };
+  jalan(0);
+  // Di perangkat yang tidak sanggup menggambarnya dengan mulus (di bawah 20 gambar per detik), bumi berhenti pelan.
+  const hitung = () => { gambar++; };
+  peta.on('render', hitung);
+  setTimeout(() => {
+    peta.off('render', hitung);
+    if (batal || gambar >= 30) return;
+    batal = true;
+    const c = peta.getCenter();
+    peta.easeTo({ center: [c.lng - 2.6, c.lat], duration: 900, easing: t => 1 - (1 - t) ** 3 });
+  }, 1500);
+  return () => { if (!batal) { batal = true; if (peta.isMoving()) peta.stop(); } };
 }
 
 /** Menggeser pusat peta ke bagian layar yang tidak tertutup; menunggu bila peta sedang bergerak. */

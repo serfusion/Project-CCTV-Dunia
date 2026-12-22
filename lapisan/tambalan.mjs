@@ -9,6 +9,7 @@
 const HALAMAN = 'src/app/page.tsx';
 const PETA = 'src/components/OsirisMap.tsx';
 const PENAMPIL = 'src/components/CameraViewer.tsx';
+const RECON = 'src/components/OsintPanel.tsx';
 
 /** Memberi nama (data-cd) pada elemen pertama sesudah satu komentar, supaya gaya.css bisa memegangnya. */
 const namai = (komentar, nama) => ({
@@ -43,9 +44,6 @@ export const TAMBALAN = [
   { berkas: HALAMAN, nama: 'pembuka 2', cari: /(setSplashStage\(s => Math\.max\(s, 2\)\)), \d+\)/, ganti: '$1, 500)' },
   { berkas: HALAMAN, nama: 'pembuka 3', cari: /(setTimeout\(\(\) => setSplashStage\(3\)), \d+\)/, ganti: '$1, 60)' },
   { berkas: HALAMAN, nama: 'pembuka 4', cari: /(\/\/ Long enough to read SYSTEM READY[^\n]*\n\s*const t = setTimeout\(\(\) => setShowSplash\(false\)), \d+\)/, ganti: '$1, 60)' },
-  // Recon: tombol dan pintasannya hanya hidup bila server menyalakannya (CCTV_RECON=1).
-  { berkas: HALAMAN, nama: 'tombol recon', cari: /<div (className="relative group">\s*<button onClick=\{\(\) => \{ setShowIntel\(!showIntel\))/, ganti: '<div data-cd="recon" $1' },
-  { berkas: HALAMAN, nama: 'pintasan recon', cari: "if (e.key === 'i') setShowIntel", ganti: "if (e.key === 'i' && document.documentElement.hasAttribute('data-cd-recon')) setShowIntel" },
 
   // ── Peta ──
   impor(PETA, 'impor peta', "import { daftarkanPeta } from '@/cctv-dunia/peta';"),
@@ -55,11 +53,31 @@ export const TAMBALAN = [
     ganti: (...a) => (a[0].includes('__osirisMap') ? 'daftarkanPeta(map);' : `${a[1]}${a[2]}${a[1]}daftarkanPeta(map);`),
   },
 
+  // Belasan ribu satelit menutupi kamera di bawahnya. Titiknya dikecilkan; yang bisa diklik tetap seluas aslinya.
+  { berkas: 'src/lib/satellite-layer.ts', nama: 'titik satelit halus', cari: /(clamp\(a_size \* 260\.0 \/ max\(clip\.w, 0\.0001\), )2\.5(, 16\.0\);)(?=\s*\/\/ One satellite)/, ganti: (...a) => `${a[1]}1.5${a[2]}` },
+
   // ── Penampil dan dinding kamera ──
   namai('Tactical Grid Overlay on background', 'kisi'), namai('Top Meta Bar', 'meta'), namai('Main Title Bar', 'judul'), namai('Camera Feed', 'gambar'),
   namai('Tactical CRT Overlay', 'crt'), namai('Tactical Crosshairs', 'bidik'), namai('Advanced Tactical Footer', 'kaki'), namai('Animated data stream bar', 'alir'),
   // Segmen diputar sambil diunduh: kamera Yogyakarta mulai dalam 3 detik, bukan 19 (diuji di 20 host, tidak ada macet tambahan).
   { berkas: PENAMPIL, nama: 'siaran bertahap', cari: 'new Hls({ enableWorker: false })', ganti: 'new Hls({ enableWorker: false, progressive: true })' },
+
+  // ── RECON ──
+  // Di HP, OSIRIS tidak meneruskan letak hasilnya ke peta, jadi "Lokasi IP saya" selalu gagal di sana.
+  {
+    berkas: HALAMAN, nama: 'letak hasil RECON di HP', cari: /(<OsintPanel isOpen=\{true\}[^\n]*isMobile=\{true\}[^\n]*?) \/>/,
+    ganti: `$1 onScanGeolocate={(sasaran, d) => {
+                        setScanTargets(lama => [{ id: sasaran, timestamp: Date.now(), ...d }, ...lama.filter(x => x.id !== sasaran)].slice(0, 10));
+                        setFlyToLocation({ lat: d.lat, lng: d.lng, ts: Date.now() });
+                        if (d.type === 'self_track') setMobilePanel(null);
+                      }} />`,
+  },
+  // rdap.org menolak nama program bawaan Node, jadi data pendaftaran domain selalu kosong. Namanya disamakan dengan rute OSINT lain.
+  { berkas: 'src/app/api/osint/whois/route.ts', nama: 'data pendaftaran domain', cari: /(rdap\.org\/domain\/[^;]*?headers: \{ )(?='Accept')/, ganti: "$1'User-Agent': 'Osiris-OSINT/3.0', " },
+  // Sejak sumber BGP lama tutup, daftar rentangnya kosong dan pemilik jaringannya ikut tidak tampil.
+  { berkas: RECON, nama: 'pemilik jaringan di hasil BGP', cari: 'r.ip.prefixes?.map((p: any, i: number) => (', ganti: '(r.ip.prefixes?.length ? r.ip.prefixes : r.ip.asn ? [r.ip] : []).map((p: any, i: number) => (' },
+  // Hasil SSL menulis semua keterangannya dua kali; yang kedua cukup sisanya.
+  { berkas: RECON, nama: 'hasil SSL sekali saja', cari: /(<ResultRow label="SANs"[^\n]*\n\s*)\{renderFallback\(\)\}/, ganti: "$1{renderFallbackExcluding(['target', 'protocol', 'tls_version', 'cipher', 'cipher_suite', 'valid', 'issuer', 'subject', 'expires', 'not_after', 'sans', 'timestamp', 'cached'])}" },
 
   // Huruf dari server sendiri, bukan Google Fonts.
   { berkas: 'src/app/globals.css', nama: 'huruf Google', cari: /^@import url\(['"]https:\/\/fonts\.googleapis\.com[^\n]*\n/, ganti: '' },

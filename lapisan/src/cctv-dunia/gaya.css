@@ -19,6 +19,8 @@
   --alert-red: #f87171; --alert-orange: #fb923c; --alert-green: #4ade80; --alert-blue: #60a5fa;
   --accent-weather: #c4b5fd; --accent-nuclear: #a3e635;
   --map-cctv: #7aa2ff;
+  /* Belasan ribu satelit cukup jadi debu halus di sekeliling bumi; kameranya yang menyala. */
+  --map-sat-comms: #46516a; --map-sat-other: #66728f;
   --border-primary: rgba(255, 255, 255, 0.1); --border-secondary: rgba(255, 255, 255, 0.07); --border-active: rgba(122, 162, 255, 0.45); --border-cyan: rgba(255, 255, 255, 0.12);
   --text-primary: #ececf0; --text-secondary: #b6b6bf; --text-muted: #8d8d98; --text-heading: #fafafa; --text-gold: #7aa2ff; --text-cyan: #a5b4fc;
   --scrollbar-thumb: rgba(255, 255, 255, 0.16); --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
@@ -26,8 +28,9 @@
   --font-hud: 'Inter CD', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-body: var(--font-hud);
 
-  /* Tinggi deretan kamera dan navigasi HP; ditulis CctvDunia.tsx, dibaca semua yang menempel di bawah layar. */
-  --cd-baki: 206px; --cd-nav: 0px;
+  /* Tinggi deretan kamera, lalu baris status (komputer) atau navigasi (HP) di bawahnya; ditulis CctvDunia.tsx, dibaca semua
+     yang menempel di bawah layar. */
+  --cd-baki: 206px; --cd-nav: 28px;
   --cd-bawah: calc(var(--cd-baki) + var(--cd-nav) + env(safe-area-inset-bottom, 0px));
   --cd-keluar: cubic-bezier(0.16, 1, 0.3, 1);
   /* Lewat variabel: ditulis langsung sebagai `none`, pemampat CSS Next hanya menyisakan versi -webkit- dan Chrome tetap memburamkan. */
@@ -61,14 +64,63 @@ main .backdrop-blur-sm, main .backdrop-blur-md, main .backdrop-blur-xl, main .ba
 .osiris-glow, .osiris-glow-cyan { box-shadow: var(--cd-bayang); }
 
 /* Hiasan kokpit dan bagian yang digantikan CCTV Dunia. */
-main > .absolute.inset-0.z-\[999\], main > [data-hud]:has(h1), main > .status-bar-desktop, main > .absolute.top-3.right-3.z-\[200\], main > .mobile-nav,
-main > .desktop-only, main > .vignette, main > .crt-scanlines, main > .w-16.h-16.pointer-events-none, [data-map-controls] .desktop-only { display: none !important; }
+main > .absolute.inset-0.z-\[999\], main > [data-hud]:has(h1), main > .mobile-nav, main > .vignette, main > .crt-scanlines, main > .w-16.h-16.pointer-events-none { display: none !important; }
 main > [data-hud] [data-search-toggle], main > [data-hud] div:has(> [data-search-toggle]) { display: none; }
-html:not([data-cd-recon]) [data-cd='recon'] { display: none; }
+
+/* Baris status di dasar layar: tautan dan kabar berjalan OSIRIS, lalu keterangan yang aslinya di pojok kanan atas. */
+main > [data-hud] > .absolute.bottom-0.left-0.right-0 { z-index: 261; }
+main > [data-hud] > .absolute.bottom-0 > .h-\[28px\] { background: #0b0b0e; border-top-color: rgba(255, 255, 255, 0.07); backdrop-filter: var(--cd-tanpa-kaca); }
+main > [data-hud] > .absolute.bottom-0 > .h-\[28px\] > .h-\[1px\] { display: none; }
+main > [data-hud] > .absolute.bottom-0 a { background: none; color: var(--text-muted); transition: background-color 0.16s, color 0.16s; }
+main > [data-hud] > .absolute.bottom-0 a:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+main > [data-hud] > .absolute.bottom-0 a span { font-weight: 500; }
+main > [data-hud] > .absolute.bottom-0 .animate-ticker span { font-weight: 500; }
+main > [data-hud] > .absolute.bottom-0 .animate-ticker:hover { animation-play-state: paused; }
+main > [data-hud] > .absolute.bottom-0 .animate-ticker .text-white\/30 { color: var(--text-muted); max-width: 220px; }
+main > [data-hud] > .absolute.bottom-0 .animate-ticker .text-\[\#FF5722\] { color: var(--alert-orange); }
+main > [data-hud] > .absolute.bottom-0 .animate-ticker .text-\[\#FF5722\]:not(.font-bold) { display: none; }
+main > [data-hud] > .absolute.bottom-0 .border-l:last-child { width: 84px; } main > [data-hud] > .absolute.bottom-0 .border-l:last-child > div { width: 100%; justify-content: center; }
+main > [data-hud] > .absolute.bottom-0 > .bottom-\[34px\] > div { padding: 12px 16px; border-radius: 14px; background: #26262c; box-shadow: var(--cd-bayang); backdrop-filter: var(--cd-tanpa-kaca); }
+main > .status-bar-desktop { top: auto; right: 84px; bottom: 0; z-index: 262; height: 28px; padding-left: 44px; gap: 14px; background: linear-gradient(to right, transparent, #0b0b0e 40px); }
+main > .status-bar-desktop .font-bold { font-weight: 550; }
+main > .status-bar-desktop .opacity-60, main > .status-bar-desktop .opacity-50 { opacity: 1; }
+main > .status-bar-desktop button.glass-panel { height: 22px; margin: 0; padding: 0 9px; border: 0; border-radius: 11px; background: rgba(255, 255, 255, 0.07); box-shadow: none; transition: background-color 0.16s, scale 0.2s var(--cd-keluar); }
+main > .status-bar-desktop button.glass-panel:hover { background: rgba(255, 255, 255, 0.14); opacity: 1; }
+main > .status-bar-desktop button.glass-panel:active { scale: 0.95; }
+main > .status-bar-desktop button.glass-panel span, main > .absolute.top-3.right-3 button.glass-panel span { color: var(--text-primary); }
+main > .status-bar-desktop button.glass-panel .rounded-full { background: var(--gold-primary); animation: none; }
+main > .status-bar-desktop button.glass-panel + div, main > .status-bar-desktop button.glass-panel ~ .ml-3, main > .status-bar-desktop > .ml-3 { margin-left: -6px; }
+/* Menu dukungan membuka ke atas, dan grafik $OSIRIS menutup seluruh layar. */
+main > .status-bar-desktop [role='menu'] { top: auto; bottom: 100%; margin: 0 0 10px; }
+main > .status-bar-desktop [role='menu'], main > .absolute.top-3.right-3 [role='menu'] { padding: 6px; border-radius: 16px; border-color: var(--cd-tepi); background: var(--cd-panel); box-shadow: var(--cd-bayang); backdrop-filter: var(--cd-tanpa-kaca); }
+main > .status-bar-desktop [role='menu'] a, main > .absolute.top-3.right-3 [role='menu'] a { gap: 12px; padding: 9px 11px; border-radius: 11px; }
+main > .status-bar-desktop [role='menu'] a span span:first-child, main > .absolute.top-3.right-3 [role='menu'] a span span:first-child { color: #fff !important; font-size: 13px; font-weight: 550; }
+main > .status-bar-desktop [role='menu'] a svg, main > .absolute.top-3.right-3 [role='menu'] a svg { width: 17px; height: 17px; color: var(--gold-primary) !important; }
+main > .status-bar-desktop:has(> .fixed), main > .absolute.top-3.right-3:has(.fixed) { z-index: 1020; }
+main > :is(.status-bar-desktop, .absolute.top-3.right-3) .fixed.inset-0 > .relative { overflow: hidden; max-height: calc(100dvh - 32px); border-radius: 22px; border-color: var(--cd-tepi); background: var(--cd-panel); }
+main > :is(.status-bar-desktop, .absolute.top-3.right-3) .fixed.inset-0 h2 { font-size: 15px; font-weight: 600; font-family: inherit; }
+main > :is(.status-bar-desktop, .absolute.top-3.right-3) .fixed.inset-0 h2 + *, main > :is(.status-bar-desktop, .absolute.top-3.right-3) .fixed.inset-0 svg { color: var(--gold-primary); }
+main > :is(.status-bar-desktop, .absolute.top-3.right-3) .fixed.inset-0 button { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.07); } main > :is(.status-bar-desktop, .absolute.top-3.right-3) .fixed.inset-0 button svg { color: #fff; }
+main > :is(.status-bar-desktop, .absolute.top-3.right-3) .fixed.inset-0 iframe { border-radius: 0 0 21px 21px; }
+/* Di HP kedua tombolnya ditekan dari lembar "Lainnya" (BilahHp.tsx), jadi yang tampil hanya isinya. */
+main > .absolute.top-3.right-3.z-\[200\] { z-index: 700; pointer-events: none; }
+main > .absolute.top-3.right-3.z-\[200\] > div > button, main > .absolute.top-3.right-3.z-\[200\] button[aria-haspopup] { display: none; }
+main > .absolute.top-3.right-3 [role='menu'] { position: fixed; inset: auto 10px calc(var(--cd-nav) + env(safe-area-inset-bottom, 0px) + 10px); width: auto; margin: 0; pointer-events: auto; }
+main > .absolute.top-3.right-3 [role='menu'] a { padding: 12px; }
+
+/* Letak kursor di sebelah sakelar peta, dan pintasan papan tik di atas keterangan peta. */
+main > .desktop-only.bottom-8 { left: 492px !important; bottom: calc(var(--cd-bawah) + 23px); pointer-events: none; transition: bottom 0.5s var(--cd-keluar); }
+main > .desktop-only.bottom-8 > div { gap: 16px; opacity: 1; text-shadow: 0 1px 3px #000; color: rgba(255, 255, 255, 0.5); }
+main > .desktop-only.bottom-8 > div > div { gap: 6px; } main > .desktop-only.bottom-8 > div > div > span + span { color: rgba(255, 255, 255, 0.86); font-weight: 500; }
+main > .desktop-only.right-5 { right: 66px; bottom: calc(var(--cd-bawah) + 30px); color: rgba(255, 255, 255, 0.5); opacity: 1; text-shadow: 0 1px 3px #000; transition: bottom 0.5s var(--cd-keluar); }
+main > .desktop-only.right-5 span { color: #fff; opacity: 0.86; }
+@media (max-width: 1439px) { main > .desktop-only.bottom-8 .max-w-\[200px\] { max-width: 130px; } } @media (max-width: 1339px) { main > .desktop-only.bottom-8 { display: none; } }
+@media (max-width: 1279px) { main > .status-bar-desktop > .lg\:inline-flex:first-child, main > .status-bar-desktop > .tracking-\[0\.2em\] { display: none; } }
+@media (max-width: 1100px) { main > .status-bar-desktop > .lg\:inline, main > .status-bar-desktop > .lg\:inline-flex { display: none; } }
 
 /* Bilah lapisan di kiri: melayang, di tengah ruang yang tersisa di atas deretan kamera. */
 main > [data-hud] > .absolute.left-0.h-full {
-  top: calc((100dvh - var(--cd-baki) + 50px) / 2); left: 12px; translate: 0 -50%; height: auto; width: 46px; padding: 5px; gap: 0; z-index: 270;
+  top: calc((100dvh - var(--cd-bawah) + 50px) / 2); left: 12px; translate: 0 -50%; height: auto; width: 46px; padding: 5px; gap: 0; z-index: 270;
   background: var(--cd-panel) !important; backdrop-filter: var(--cd-tanpa-kaca) !important;
   border: 1px solid var(--cd-tepi); border-radius: 23px; box-shadow: var(--cd-bayang);
 }
@@ -79,7 +131,7 @@ main > [data-hud] > .absolute.left-0.h-full button.w-10:active { scale: 0.92; }
 main > [data-hud] > .absolute.left-0.h-full button.w-10 svg { opacity: 1; filter: none !important; }
 main > [data-hud] > .absolute.left-0.h-full button.w-10[aria-label] svg { color: rgba(255, 255, 255, 0.62) !important; }
 main > [data-hud] > .absolute.left-0.h-full button.w-10[aria-label]:has(> span) svg { color: #fff !important; }
-main > [data-hud] > .absolute.left-0.h-full button.w-10 > span { background: var(--gold-primary) !important; color: #0b0b0e !important; box-shadow: 0 0 0 2px var(--cd-panel) !important; font-size: 9.5px !important; font-weight: 650; }
+main > [data-hud] > .absolute.left-0.h-full button.w-10 > span { top: 1px; right: -1px; min-width: 12px; height: 12px; background: var(--gold-primary) !important; color: #0b0b0e !important; box-shadow: 0 0 0 1.5px var(--cd-panel) !important; font-size: 9px !important; font-weight: 650; }
 main > [data-hud] > .absolute.left-0.h-full > .w-5.h-px { margin: 3px 0; }
 main > [data-hud] .absolute.left-\[52px\] {
   left: 46px; min-width: 268px; padding: 12px; border-radius: 18px; background: var(--cd-panel) !important; border: 1px solid var(--cd-tepi) !important; box-shadow: var(--cd-bayang) !important;
@@ -93,11 +145,11 @@ main > [data-hud] .absolute.left-\[52px\] .text-white\/70 { color: var(--text-pr
 
 /* Bilah alat di kanan. Tanpa translate, supaya panelnya menempel ke layar (di bawah kepala, di atas deretan kamera), bukan ke tombolnya. */
 main > [data-hud].absolute.right-2.top-1\/2 {
-  top: 62px; bottom: calc(var(--cd-baki) + 106px); height: fit-content; margin-block: auto; translate: none; right: 12px; padding: 5px; gap: 1px; border-radius: 23px;
+  top: 62px; bottom: calc(var(--cd-bawah) + 106px); height: fit-content; margin-block: auto; translate: none; right: 12px; padding: 5px; gap: 1px; border-radius: 23px;
   background: var(--cd-panel); border: 1px solid var(--cd-tepi); box-shadow: var(--cd-bayang);
 }
 main > [data-hud].absolute.right-2 > .relative > div.absolute { position: fixed; top: 62px !important; right: 68px; translate: none; }
-main > [data-hud].absolute.right-2 > .relative > div.absolute > * { max-height: calc(100dvh - var(--cd-baki) - 74px); }
+main > [data-hud].absolute.right-2 > .relative > div.absolute > * { max-height: calc(100dvh - var(--cd-bawah) - 74px); }
 main > [data-hud].absolute.right-2 > .relative > div.absolute > .glass-panel > .overflow-y-auto { max-height: none; min-height: 0; }
 main > [data-hud].absolute.right-2 > .relative:has(> button[aria-expanded='true']) > span { display: none; }
 main > [data-hud].absolute.right-2 > .relative > button { width: 34px; height: 34px; border-color: transparent; box-shadow: none; transition: background-color 0.16s, scale 0.2s var(--cd-keluar); }
@@ -112,6 +164,13 @@ main > [data-hud].absolute.right-2 > .relative > span { right: 46px; padding: 6p
 main > [data-hud].absolute.right-2 > .relative:hover > span { translate: 0 0; transition-delay: 0.18s; }
 main > [data-hud].absolute.right-2 > .w-4.h-px { margin: 3px auto; }
 
+/* RECON di panel samping dan di laci HP: isian menempel di atas, lalu hasilnya, baru daftar alat (gulungannya diatur recon.ts). */
+main .gap-2\.5:has(> .gap-1 > .grid-cols-2) > .gap-1 { order: 1; }
+main .gap-2\.5:has(> .gap-1 > .grid-cols-2) > .space-y-1 { order: 2; }
+main .gap-2\.5:has(> .gap-1 > .grid-cols-2) > .gap-1\.5.flex-col { position: sticky; z-index: 3; top: -12px; margin: -12px -12px 0; padding: 12px 12px 10px; background: var(--cd-panel); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07); }
+main > .fixed.z-\[400\] .gap-2\.5:has(> .gap-1 > .grid-cols-2) > .gap-1\.5.flex-col { top: 0; margin: 0 -16px; padding: 6px 16px 12px; }
+.w-\[90px\]::first-letter { text-transform: uppercase; } .w-\[90px\] + span { white-space: pre-wrap; word-break: normal; overflow-wrap: anywhere; }
+
 /* Bola dunia/datar, peta/satelit, dan skala: tepat di atas deretan kamera. */
 main > [data-hud].absolute.bottom-\[75px\] { left: 12px !important; bottom: calc(var(--cd-bawah) + 12px); flex-direction: row; align-items: center; gap: 12px; transition: bottom 0.5s var(--cd-keluar); }
 main > [data-hud].absolute.bottom-\[75px\] > .flex { padding: 4px; gap: 2px; border-radius: 19px; background: var(--cd-panel); border-color: var(--cd-tepi); box-shadow: var(--cd-bayang); }
@@ -122,9 +181,12 @@ main > [data-hud].absolute.bottom-\[75px\] button[aria-pressed='true'] { color: 
 .absolute.flex-col-reverse.bottom-\[124px\] { left: 70px; bottom: calc(var(--cd-bawah) + 62px); font-family: inherit; transition: bottom 0.5s var(--cd-keluar); }
 .absolute.flex-col-reverse.bottom-\[124px\] > * { border-radius: 17px; border-color: var(--cd-tepi); background: var(--cd-panel); box-shadow: var(--cd-bayang); }
 .absolute.flex-col-reverse.bottom-\[124px\] > button { height: 34px; padding: 0 8px 0 12px; }
-[data-map-controls] { right: 12px; bottom: calc(var(--cd-baki) + 12px) !important; transition: bottom 0.5s var(--cd-keluar); }
+[data-map-controls] { right: 12px; bottom: calc(var(--cd-bawah) + 12px) !important; transition: bottom 0.5s var(--cd-keluar); }
 [data-map-controls] > div { padding: 5px; border-radius: 23px; background: var(--cd-panel); border-color: var(--cd-tepi); box-shadow: var(--cd-bayang); opacity: 1; }
 [data-map-controls] button { width: 34px; height: 34px; border-radius: 17px; }
+/* Empat arah untuk menggeser peta, di kiri tombol zoom. */
+[data-map-controls] > div { flex-direction: row-reverse; } [data-map-controls] .desktop-only { flex-direction: row-reverse; gap: 5px; } [data-map-controls] .desktop-only > .h-12 { height: 44px; margin: 0; background: rgba(255, 255, 255, 0.1); }
+[data-map-controls] .desktop-only > .grid { gap: 1px; } [data-map-controls] .desktop-only button { width: 24px; height: 24px; border-radius: 12px; }
 
 /* Rute, berkas wilayah, panel ukur: di samping bilah kanan. */
 main > .absolute.z-\[400\]:has(> div) { right: 68px !important; }
@@ -173,15 +235,21 @@ main > [style*='--wall-w'] [class*='bg-red-900']:hover { background: rgba(248, 1
 main > [style*='--wall-w'].inset-2 { inset: 0; z-index: 650; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); background: #0c0c0f; }
 main > [style*='--wall-w'].inset-2 > div { animation: cd-penuh 0.42s var(--cd-keluar) both; border: 0; border-radius: 0; background: #0c0c0f; box-shadow: none !important; }
 @media (min-width: 768px) {
-  main > [style*='--wall-w'].md\:bottom-6 { bottom: calc(var(--cd-baki) + 12px); right: 68px; }
+  main > [style*='--wall-w'].md\:bottom-6 { bottom: calc(var(--cd-bawah) + 12px); right: 68px; }
   main > [style*='--wall-w'].md\:right-\[500px\] { right: 492px; }
-  main > [style*='--wall-w'].md\:bottom-6 > div { max-height: calc(100dvh - var(--cd-baki) - 76px); }
+  main > [style*='--wall-w'].md\:bottom-6 > div { max-height: calc(100dvh - var(--cd-bawah) - 76px); }
   main > [style*='--wall-w'][style*='480px'] { width: clamp(440px, 34vw, 640px); }
   main > [style*='--wall-w'][style*='480px'].md\:w-auto { width: auto; }
-  [data-cd='gambar'].md\:max-h-none { max-height: calc(100dvh - var(--cd-baki) - 236px); }
+  [data-cd='gambar'].md\:max-h-none { max-height: calc(100dvh - var(--cd-bawah) - 236px); }
 }
 @media (max-width: 767px) {
+  /* Kaki penampil: dua keterangan dan dua tombol harus muat sebaris di 360 px. */
+  [data-cd='kaki'] > div:first-child { gap: 10px; padding: 10px 10px 12px 14px; } [data-cd='kaki'] > div:first-child > div { gap: 10px; } [data-cd='kaki'] .border-l { padding-left: 10px; }
+  [data-cd='kaki'] > div:first-child > div:last-child { flex: none; gap: 6px; } [data-cd='kaki'] a { white-space: nowrap; } [data-cd='kaki'] a svg { display: none; }
   main > [style*='--wall-w'].bottom-\[70px\] { bottom: calc(var(--cd-bawah) + 10px); right: 8px; }
+  /* Di layar pendek gambarnya yang mengecil, supaya judul dan tombol tutupnya tidak tertutup pulau. */
+  main > [style*='--wall-w'].bottom-\[70px\]:not(.md\:w-auto) [data-cd='gambar'] { max-height: min(35vh, calc(100dvh - var(--cd-bawah) - 204px)); }
+  @media (max-width: 359px), (max-height: 499px) and (max-width: 640px) { [data-cd='kaki'] > div:first-child > div > div:first-child:not(:last-child) { display: none; } [data-cd='kaki'] .border-l { padding-left: 0; border: 0; } }
   /* Cukup tombol menuju tampilan lain; tampilan yang sedang dipakai tidak perlu tombol. */
   main > [style*='--wall-w'] [role='group'] { background: none; } main > [style*='--wall-w'] [role='group'] button { width: 32px; height: 32px; background: rgba(255, 255, 255, 0.07); } main > [style*='--wall-w'] [role='group'] button[aria-pressed='true'] { display: none; }
 }
@@ -258,13 +326,13 @@ main > .fixed.z-\[400\] .text-white\/40, main > .fixed.z-\[400\] .text-white\/35
 .cd-guling { animation: cd-guling 0.7s var(--cd-keluar) infinite; }
 
 /* Jelajah. */
-.cd-jelajah { width: min(440px, calc(100vw - 16px)); max-height: min(620px, calc(100dvh - var(--cd-baki) - 40px)); min-height: 300px; display: flex; flex-direction: column; }
+.cd-jelajah { width: min(440px, calc(100vw - 16px)); max-height: min(620px, calc(100dvh - var(--cd-bawah) - 40px)); min-height: 300px; display: flex; flex-direction: column; }
 .cd-lapis [data-hp] .cd-jelajah, .cd-lapis[data-hp] .cd-jelajah { max-height: min(560px, 64dvh); }
 .cd-cari { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); color: var(--text-muted); }
 .cd-cari input { flex: 1; min-width: 0; height: 34px; border: 0; outline: 0 !important; background: none; color: #fff; font: inherit; font-size: 16px; letter-spacing: -0.01em; appearance: none; }
 .cd-cari input::placeholder { color: var(--text-muted); } .cd-cari input::-webkit-search-cancel-button { display: none; }
 .cd-jelajah-isi { overflow-y: auto; overscroll-behavior: contain; padding: 8px 8px 14px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
-.cd-lapis .cd-jelajah h3 { padding: 12px 10px 6px; font-size: 12.5px; font-weight: 550; color: var(--text-muted); }
+.cd-lapis .cd-jelajah h3 { padding: 12px 10px 6px; font-size: 12.5px; font-weight: 550; color: var(--text-muted); } .cd-jelajah h3 > small { margin-left: 7px; font-size: inherit; font-weight: 450; font-variant-numeric: tabular-nums; }
 .cd-pintas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 2px 0; }
 .cd-lapis .cd-pintas button { display: flex; align-items: center; justify-content: center; gap: 9px; height: 46px; border-radius: 15px; font-weight: 550; background: rgba(255, 255, 255, 0.08); transition: background-color 0.16s; }
 .cd-lapis .cd-pintas button:hover:enabled { background: rgba(255, 255, 255, 0.13); }
@@ -315,7 +383,7 @@ main > .fixed.z-\[400\] .text-white\/40, main > .fixed.z-\[400\] .text-white\/35
 .cd-lapis .cd-baki-pil { position: absolute; left: 50%; translate: -50% 0; bottom: 12px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px 0 12px; border-radius: 18px; pointer-events: auto; font-weight: 550; white-space: nowrap; background: var(--cd-panel); box-shadow: 0 0 0 1px var(--cd-tepi), var(--cd-bayang); }
 .cd-baki-pil span { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
-.cd-kredit { position: fixed; z-index: 205; right: 66px; bottom: calc(var(--cd-bawah) + 12px); font-size: 11px; color: rgba(255, 255, 255, 0.5); text-shadow: 0 1px 3px #000; transition: bottom 0.5s var(--cd-keluar); } .cd-kredit a { color: inherit; text-decoration: none; } .cd-kredit a:hover { color: #fff; text-decoration: underline; }
+.cd-kredit { position: fixed; z-index: 205; right: 66px; text-align: right; bottom: calc(var(--cd-bawah) + 12px); font-size: 11px; color: rgba(255, 255, 255, 0.5); text-shadow: 0 1px 3px #000; transition: bottom 0.5s var(--cd-keluar); } .cd-kredit a { color: inherit; text-decoration: none; } .cd-kredit a:hover { color: #fff; text-decoration: underline; }
 .cd-lapis:not([data-siap]) .cd-kredit { opacity: 0; }
 
 /* Penanda di peta untuk kartu yang disorot, dan bayangan kartu yang mekar. */
@@ -333,7 +401,7 @@ main > .fixed.z-\[400\] .text-white\/40, main > .fixed.z-\[400\] .text-white\/35
 .cd-tentang footer { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 12.5px; color: var(--text-muted); } .cd-tentang footer a { color: inherit; }
 .cd-lembar { padding: 10px 12px calc(var(--cd-nav) + env(safe-area-inset-bottom, 0px) + 14px); border-radius: 24px 24px 0 0; background: var(--cd-panel); box-shadow: 0 0 0 1px var(--cd-tepi); touch-action: none; }
 .cd-pegangan { display: block; width: 38px; height: 4px; margin: 0 auto 10px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); }
-.cd-lembar ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .cd-lapis .cd-lembar li button { width: 100%; display: flex; align-items: center; gap: 11px; height: 52px; padding: 0 14px; border-radius: 16px; font-weight: 550; text-align: left; background: rgba(255, 255, 255, 0.06); } .cd-lapis .cd-lembar li button:active { background: rgba(255, 255, 255, 0.12); } .cd-lapis .cd-lembar li svg { width: 18px; height: 18px; color: var(--gold-primary); }
+.cd-lembar ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .cd-lapis .cd-lembar li > * { width: 100%; display: flex; align-items: center; gap: 11px; height: 50px; padding: 0 14px; border-radius: 16px; font-weight: 550; text-align: left; color: inherit; text-decoration: none; white-space: nowrap; background: rgba(255, 255, 255, 0.06); } .cd-lapis .cd-lembar li > :active { background: rgba(255, 255, 255, 0.12); } .cd-lapis .cd-lembar li svg { width: 18px; height: 18px; color: var(--gold-primary); }
 .cd-lembar-kaki { display: flex; align-items: center; justify-content: space-between; padding: 14px 6px 2px; color: var(--text-secondary); } .cd-lapis .cd-lembar-kaki button { height: 32px; padding: 0 16px; }
 
 /* Navigasi bawah di HP. */
@@ -356,9 +424,11 @@ main > .fixed.z-\[400\] .text-white\/40, main > .fixed.z-\[400\] .text-white\/35
   main > [data-hud] > .absolute.left-0.h-full { width: 42px; } main > [data-hud] .absolute.left-\[52px\] { left: 42px; }
 }
 @media (max-height: 760px) and (min-width: 768px) {
-  main > [data-hud].absolute.bottom-\[75px\] { left: 64px !important; }
-  main > [data-hud].absolute.right-2.top-1\/2 { bottom: calc(var(--cd-baki) + 92px); }
-  [data-map-controls] > div { padding: 4px; border-radius: 19px; } [data-map-controls] button { width: 32px; height: 30px; }
+  main > [data-hud].absolute.bottom-\[75px\] { left: 64px !important; } main > .desktop-only.bottom-8 { left: 540px !important; }
+  main > [data-hud].absolute.right-2.top-1\/2 { bottom: calc(var(--cd-bawah) + 12px); }
+  /* Tombolnya rapat: angka akan menutupi ikon, jadi cukup titik. */
+  main > [data-hud] > .absolute.left-0.h-full button.w-10 > span { top: 3px; right: 3px; min-width: 6px; width: 6px; height: 6px; padding: 0; font-size: 0 !important; }
+  [data-map-controls] { right: 66px; } [data-map-controls] > div { padding: 4px; border-radius: 19px; } [data-map-controls] button { width: 32px; height: 30px; } .cd-kredit, main > .desktop-only.right-5 { right: 118px; }
   .cd-kartu { width: 160px; height: 100px; border-radius: 14px; } .cd-baki-kosong { height: 100px; } .cd-lapis .cd-geser { top: 34px; }
   .cd-baki-isi { padding-bottom: 12px; } .cd-kartu-teks { padding: 24px 10px 8px; } .cd-kartu-teks b { font-size: 12.5px; } .cd-kartu-teks small { font-size: 11px; } .cd-lencana { top: 7px; left: 7px; height: 20px; }
 }
@@ -368,9 +438,15 @@ main > .fixed.z-\[400\] .text-white\/40, main > .fixed.z-\[400\] .text-white\/35
   main > [data-hud] > .absolute.left-0.h-full button.w-10 svg, main > [data-hud].absolute.right-2 > .relative > button svg { width: 14px; height: 14px; }
   main > [data-hud].absolute.bottom-\[75px\] { left: 60px !important; }
 }
+/* Jendela yang sangat rendah: baris status memberi tempat, dan bilahnya makin ramping. */
+@media (max-height: 580px) and (min-width: 768px) {
+  :root { --cd-nav: 0px; } main > [data-hud] > .absolute.bottom-0.left-0.right-0, main > .status-bar-desktop { display: none; }
+  main > [data-hud] > .absolute.left-0.h-full button.w-10, main > [data-hud].absolute.right-2 > .relative > button { width: 26px; height: 22px; }
+}
 /* HP yang dimiringkan: peta, kartu ramping, dan navigasi ikon; penampil memakai seluruh tinggi layar di sebelah kanan. */
 @media (max-height: 499px) {
-  :root { --cd-baki: 98px; }
+  :root { --cd-baki: 98px; } @media (min-width: 1024px) { :root { --cd-nav: 0px; } } .cd-lembar ul { grid-template-columns: repeat(4, 1fr); } .cd-lapis .cd-lembar li > * { height: 44px; padding: 0 11px; gap: 9px; }
+  main > [data-hud] > .absolute.bottom-0.left-0.right-0, main > .status-bar-desktop, main > .desktop-only { display: none; }
   main > [data-hud] > .absolute.left-0.h-full, main > [data-hud].absolute.right-2.top-1\/2, [data-map-controls], .cd-baki-kepala, .cd-kartu-teks small, .cd-nav span { display: none; }
   main > [data-hud].absolute.bottom-\[75px\] { left: 12px !important; } .cd-kredit { right: 12px; }
   .cd-kartu { width: 148px; height: 84px; border-radius: 13px; } .cd-baki-kosong { height: 84px; } .cd-lapis .cd-geser { top: 26px; } .cd-baki-isi { padding-bottom: 10px; }
@@ -378,6 +454,10 @@ main > .fixed.z-\[400\] .text-white\/40, main > .fixed.z-\[400\] .text-white\/35
   main > [style*='--wall-w'].bottom-\[70px\]:not(.md\:w-auto) { inset: 8px 8px 8px auto; width: min(460px, 58vw); z-index: 650; }
   main > [style*='--wall-w'].bottom-\[70px\]:not(.md\:w-auto) > div { max-height: 100%; } main > [style*='--wall-w'].bottom-\[70px\]:not(.md\:w-auto) [data-cd='gambar'] { max-height: calc(100dvh - 136px); }
 }
+
+/* Tombol geser peta hanya di layar yang lapang; keterangan peta memberi tempat. */
+@media (min-width: 1025px) and (min-height: 761px) { .cd-kredit, main > .desktop-only.right-5 { right: 147px; } }
+@media (max-height: 760px) { [data-map-controls] .desktop-only { display: none; } }
 
 @keyframes cd-muncul { from { opacity: 0; } }
 @keyframes cd-penuh { from { opacity: 0; scale: 0.97; } }

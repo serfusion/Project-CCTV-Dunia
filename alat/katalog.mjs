@@ -17,10 +17,11 @@ const jeda = ms => new Promise(r => setTimeout(r, ms));
 const buka = (f, urai = x => x) => { try { return existsSync(f) ? JSON.parse(urai(readFileSync(f)).toString('utf8')).regions ?? {} : {}; } catch { return {}; } };
 
 try {
-  // Ditunggu sampai pengisiannya berhenti bertambah; server menyimpan katalognya sendiri selama ditanya.
+  // Ditunggu sampai pengisiannya berhenti bertambah; server menyimpan katalognya sendiri selama ditanya. Tambahan `&asli` membuat
+  // yang menjawab situsnya sendiri, bukan salinan untuk pengunjung (bersama.cjs) yang bisa berumur semenit.
   let wilayah = [], sisa = -1, diam = 0, bisu = 0;
   for (let i = 0; i < 22 && diam < 6; i++) {
-    const d = await fetch(`${url}/api/cctv?region=all`, { signal: AbortSignal.timeout(20_000) }).then(r => r.json()).catch(() => null);
+    const d = await fetch(`${url}/api/cctv?region=all&asli`, { signal: AbortSignal.timeout(20_000) }).then(r => r.json()).catch(() => null);
     if (!d && ++bisu >= 3) break;
     if (d?.regions?.length) { wilayah = d.regions; diam = d.pendingRegions.length === sisa ? diam + 1 : 0; sisa = d.pendingRegions.length; if (!sisa) break; }
     await jeda(5000);

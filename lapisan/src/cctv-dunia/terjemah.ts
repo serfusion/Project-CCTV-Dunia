@@ -4,9 +4,11 @@
  */
 import { useEffect } from 'react';
 import type { Bahasa } from './bahasa';
+import { ARAH_RECON, BARIS_RECON, POLA_RECON, RECON, TABEL_RECON } from './terjemah-recon';
 
 /** Teks asli → [Indonesia, Inggris yang lebih ramah]. Tanpa isian kedua, teks Inggrisnya tetap seperti aslinya. */
 const KAMUS: Record<string, readonly [id: string, en?: string]> = {
+  ...RECON,
   // Penampil kamera
   'DECRYPTING FEED...': ['Memuat gambar', 'Loading picture'],
   'ACQUIRING UPLINK': ['Menyambungkan', 'Connecting'],
@@ -118,6 +120,7 @@ const KAMUS: Record<string, readonly [id: string, en?: string]> = {
 
 /** Teks yang memuat angka: pola → isi pengganti. */
 const POLA: readonly [RegExp, id: string, en?: string][] = [
+  ...POLA_RECON,
   [/^CAMERAS (\d+)$/, 'Kamera $1', 'Cameras $1'],
   [/^Watch for (\d+) seconds$/, 'Pantau selama $1 detik'],
   [/^Follow the (?:stream|feed) for (\d+) seconds.*$/, 'Pantau $1 detik dan hitung yang lewat'],
@@ -135,19 +138,59 @@ const LEWATI = '.cd-lapis, .maplibregl-canvas-container canvas, script, style, s
 /** Terjemahan satu teks; null bila tidak dikenal. Spasi di tepi dipertahankan. */
 export function terjemahkan(asli: string, bahasa: Bahasa): string | null {
   const inti = asli.replace(/\s+/g, ' ').trim();
-  if (!inti || inti.length > 160) return null;
-  const k = Object.hasOwn(KAMUS, inti) ? KAMUS[inti] : null;
+  if (!inti || inti.length > 400) return null;
+  const cari = (x: string) => (Object.hasOwn(KAMUS, x) ? KAMUS[x][bahasa === 'id' ? 0 : 1] : null);
   let hasil: string | undefined;
-  if (k) hasil = bahasa === 'id' ? k[0] : k[1];
+  const k = cari(inti);
+  // "OPEN PORTS (3)" utuh, atau "VULNERABILITIES (" yang angkanya menyusul di potongan teks berikutnya.
+  const hitung = k === null ? /^(.+?)( \((?:\d+\))?)$/.exec(inti) : null, judul = hitung && cari(hitung[1]);
+  if (k !== null) hasil = k;
+  else if (hitung && judul) hasil = judul + hitung[2];
   else for (const [re, id, en] of POLA) if (re.test(inti)) { const ke = bahasa === 'id' ? id : en; hasil = ke && inti.replace(re, ke); break; }
   if (!hasil || hasil === inti) return null;
   return asli.replace(/^(\s*)[\s\S]*?(\s*)$/, (_, a: string, b: string) => `${a}${hasil}${b}`);
 }
 
+const WAKTU = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?$/;
+
+/** Nilai di hasil RECON yang ditulis OSIRIS untuk mesin (JSON, waktu ISO, true/false), menjadi tulisan yang bisa dibaca. */
+function dariJson(teks: string, bahasa: Bahasa): string | null {
+  const id = bahasa === 'id';
+  const nama = (k: string) => (Object.hasOwn(BARIS_RECON, k) && BARIS_RECON[k][id ? 0 : 1]) || k;
+  const rapi = (x: string) => (WAKTU.test(x) ? new Date(x).toLocaleDateString(id ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : x);
+  if (teks === 'true') return id ? 'Ya' : 'Yes';
+  if (teks === 'false') return id ? 'Tidak' : 'No';
+  if (WAKTU.test(teks)) return rapi(teks);
+  if (!/^[[{]/.test(teks)) return null;
+  let isi: object; try { isi = JSON.parse(teks); } catch { return null; }
+  const ada = (v: unknown) => v !== null && v !== '' && !(typeof v === 'object' && !Object.keys(v as object).length);
+  // Catatan DNS cukup isinya; keterangan kecil di dalam daftar cukup nilainya.
+  const satu = (v: unknown, dalam = false): string => {
+    if (Array.isArray(v)) return v.filter(ada).map(x => satu(x, true)).join(', ');
+    if (typeof v === 'boolean') return v ? (id ? 'ya' : 'yes') : id ? 'tidak' : 'no';
+    if (!v || typeof v !== 'object') return rapi(String(v ?? ''));
+    if (typeof (v as { data?: unknown }).data === 'string') return (v as { data: string }).data;
+    return Object.entries(v).filter(([, x]) => ada(x)).map(([k, x]) => (dalam ? (typeof x === 'string' ? rapi(nama(x)) : satu(x)) : `${k}: ${satu(x)}`)).join(dalam ? ' ' : '; ');
+  };
+  const baris = Array.isArray(isi) ? isi.filter(ada).map(x => satu(x)) : Object.entries(isi).filter(([, v]) => ada(v)).map(([k, v]) => `${nama(k.replace(/_/g, ' '))}: ${satu(v)}`);
+  if (!baris.length) return id ? 'Tidak ada' : 'None';
+  return baris.join(Array.isArray(isi) && baris.length <= 12 && baris.every(b => b.length < 40) ? ', ' : '\n');
+}
+
 /** Teks pendek yang artinya bergantung pada letaknya. */
 function menurutTempat(n: Text, asli: string, bahasa: Bahasa): string | null {
-  // "WATCH {30}S" tiba sebagai tiga potong teks; yang terakhir hanya "S".
-  if (asli === 'S' && /^\d+$/.test(n.previousSibling?.nodeValue ?? '')) return bahasa === 'id' ? ' dtk' : ' s';
+  // "WATCH {30}S" dan "{7}D" tiba sebagai potongan teks; yang terakhir hanya satu huruf.
+  if (/^[SD]$/.test(asli) && /^\d+$/.test(n.previousSibling?.nodeValue ?? '')) return bahasa === 'id' ? (asli === 'S' ? ' dtk' : ' hari') : ` ${asli.toLowerCase()}`;
+  // Hasil RECON: kolom label, arah transaksi, dan tabel riwayat punya kamus sendiri.
+  const p = n.parentElement;
+  if (p?.previousElementSibling?.classList.contains('w-[90px]')) { const rapi = dariJson(asli, bahasa); if (rapi !== null) return rapi; }
+  const khusus = p?.classList.contains('w-[90px]') ? BARIS_RECON : p?.classList.contains('w-[34px]') ? ARAH_RECON : p?.closest('table') || (p?.tagName === 'BUTTON' && asli === 'clear') ? TABEL_RECON : null;
+  if (khusus && Object.hasOwn(khusus, asli)) return khusus[asli][bahasa === 'id' ? 0 : 1] ?? null;
+  // YES dan NO hanya jawaban di baris tertentu; di tempat lain NO bisa berarti Norwegia.
+  if (asli === 'YES' || asli === 'NO') {
+    const baris = p?.previousElementSibling?.textContent ?? '';
+    return /^(Valid|Berlaku|Malicious|Berbahaya)$/.test(baris) ? (bahasa === 'id' ? (asli === 'YES' ? 'Ya' : 'Tidak') : asli === 'YES' ? 'Yes' : 'No') : null;
+  }
   // SAT di sakelar peta berarti satelit, di kotak waktu cuaca berarti Sabtu.
   if (asli === 'SAT' && n.parentElement?.closest('.flex-col-reverse')) return bahasa === 'id' ? 'Sab' : 'Sat';
   return null;

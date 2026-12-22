@@ -1,20 +1,35 @@
 /**
- * Pengganti middleware OSIRIS. Aslinya mencatat alamat IP dan peramban setiap pengunjung ke server analitik; di sini
- * tidak ada pencatatan sama sekali. Yang tersisa hanya dua penjagaan:
+ * Pengganti middleware OSIRIS. Aslinya mengirim alamat IP dan peramban setiap pengunjung ke server statistik yang hanya ada
+ * di jaringan OSIRIS sendiri; di sini tidak ada yang dicatat. Yang dikerjakan:
  *
- * - /api/osint/* dan /api/scanner (cari data orang, nomor telepon, dan pindai port) dimatikan untuk umum, karena
- *   permintaannya berangkat dari alamat server ini. Pemilik menyalakannya dengan CCTV_RECON=1 (lihat README).
- * - /privacy dan /docs menerangkan osirisai.live, bukan situs ini: dialihkan ke sumber aslinya.
+ * - daftar kamera dan satelit diambil dari satu salinan untuk semua orang (lapisan/pelayan/bersama.cjs);
+ * - RECON: alamat yang ditempel utuh ("https://contoh.com/halaman") dipangkas menjadi nama situsnya, karena itulah yang
+ *   diminta alat-alatnya;
+ * - RECON: CCTV_RECON=0 di /etc/superfal/cctv-dunia.env mematikan semuanya, untuk berjaga-jaga bila disalahgunakan orang.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  if (pathname.startsWith('/api/')) {
-    if (process.env.CCTV_RECON === '1') return NextResponse.next();
-    return NextResponse.json({ error: 'Fitur ini dimatikan di situs ini. / This feature is switched off on this site.' }, { status: 403 });
+  const { pathname, search } = request.nextUrl;
+  if (pathname === '/api/cctv' || pathname === '/api/satellites') {
+    const bersama = process.env.CD_BERSAMA, dariSana = request.headers.get('x-cd-asli') === process.env.CD_KUNCI;
+    const sama = search === (pathname === '/api/cctv' ? '?region=all' : '') && /^(GET|HEAD)$/.test(request.method);
+    return bersama && sama && !dariSana ? NextResponse.rewrite(new URL(pathname + search, bersama)) : NextResponse.next();
   }
-  return NextResponse.redirect(`https://osirisai.live${pathname}`, 307);
+  if (process.env.CCTV_RECON === '0') {
+    return NextResponse.json({ error: 'RECON sedang dimatikan. / RECON is switched off.' }, { status: 403 });
+  }
+  const url = request.nextUrl.clone();
+  let berubah = false;
+  for (const nama of ['target', 'domain']) {
+    const isi = url.searchParams.get(nama)?.trim();
+    if (!isi || !/^https?:\/\/|^[\w.-]+\.[a-z]{2,}\/.*/i.test(isi)) continue;
+    try {
+      url.searchParams.set(nama, new URL(isi.includes('://') ? isi : `https://${isi}`).hostname);
+      berubah = true;
+    } catch { /* bukan alamat situs: biar alatnya yang menjawab */ }
+  }
+  return berubah ? NextResponse.rewrite(url) : NextResponse.next();
 }
 
-export const config = { matcher: ['/api/osint/:path*', '/api/scanner/:path*', '/privacy', '/docs'] };
+export const config = { matcher: ['/api/osint/:path*', '/api/scanner/:path*', '/api/cctv', '/api/satellites'] };

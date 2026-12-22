@@ -10,8 +10,11 @@ di superfal-dev.com). Komentar, nama fungsi, dan commit di repo ini berbahasa In
 - Dorongan ke cabang utama langsung dibangun, diuji, dirilis, dan dipasang VPS sendiri (±15 menit). Uji dulu di sini.
 - Repo ini **publik**: jangan menulis kunci, alamat IP VPS, atau data pribadi. Kunci API tambahan hanya di VPS
   (`/etc/superfal/cctv-dunia.env`).
-- Untuk umum: RECON (pindai port, cari data orang) tetap mati, tidak ada pencatatan pengunjung, tidak ada promosi koin atau donasi
-  (`lapisan/ganti/src/middleware.ts` dan berkas di `lapisan/ganti/src/components/`).
+- **Semua fitur OSIRIS dipasang utuh, untuk seluruh dunia** (permintaan pemilik, 22 Des 2026; haknya sudah ada): termasuk RECON,
+  grafik $OSIRIS, dan menu dukungan. Jangan mematikan atau menyembunyikan bagian OSIRIS atas pertimbangan sendiri; pasang, lalu
+  sebutkan risikonya di laporan. Fitur baru dari OSIRIS ikut tampil. Yang dibuang hanya pengiriman IP pengunjung ke server statistik
+  milik OSIRIS (`lapisan/ganti/src/middleware.ts`).
+- Halaman terbuka pada seluruh bumi, bukan pada tempat pengunjungnya. Foto dan contoh untuk pemilik juga memperlihatkan dunia.
 
 ## Mengubah tampilan
 1. Ubah `lapisan/`:
@@ -19,7 +22,8 @@ di superfal-dev.com). Komentar, nama fungsi, dan commit di repo ini berbahasa In
      variabel `--cd-*` diterangkan di awal berkas.
    - `src/cctv-dunia/*.tsx`: `CctvDunia` (induk), `Baki` (deretan kamera), `Pulau` (Dynamic Island), `Jelajah` (cari), `Morf` (kartu
      mekar jadi penampil), `Gambar`, `BilahHp`, `Tentang`. Gerak selalu lewat `gerak.ts`, jangan menulis angka pegas sendiri.
-   - `bahasa.ts` (teks kita, ID/EN), `terjemah.ts` (kamus untuk teks milik OSIRIS).
+   - `bahasa.ts` (teks kita, ID/EN), `terjemah.ts` dan `terjemah-recon.ts` (kamus untuk teks milik OSIRIS). `recon.ts` menggulung
+     panel RECON kembali ke kotak isiannya; susunan panelnya di `gaya.css`.
    - `tambalan.mjs`: titik sambung ke kode OSIRIS. Tambah seperlunya saja; tiap tambalan adalah tempat sinkron bisa gagal. Yang bisa
      dikerjakan dengan CSS atau dari komponen kita, jangan jadi tambalan.
 2. Rakit dan jalankan: `node alat/rakit.mjs`, lalu `cd .rakit/app && npm ci --ignore-scripts && npm run build` (galat TypeScript
@@ -38,6 +42,21 @@ di superfal-dev.com). Komentar, nama fungsi, dan commit di repo ini berbahasa In
 Aturan tampilan (dari serfusion/bang-motion): satu benda berubah bentuk, bukan dua yang bertukar; isi lama keluar 0,16 detik, isi
 baru masuk berurutan 45 ms; pantulan hanya untuk benda fisik; blur paling banyak 10 px; hijau dan merah hanya untuk status; warna
 aksen biru `#7aa2ff`. Tiap ketukan harus terasa langsung dijawab.
+
+## Server pendamping (`lapisan/pelayan/`)
+OSIRIS menjalankan sebagian fiturnya di server terpisah. Kontainer kita di VPS tidak bisa menjangkau layanan lain, jadi semuanya
+dinyalakan `mulai.cjs` di kontainer yang sama; yang mati dinyalakan lagi tanpa mengganggu situsnya.
+- `pindai.cjs` (127.0.0.1:7700): di balik `/api/scanner` milik RECON. Ditulis sendiri karena server aslinya tidak ada di repo OSIRIS;
+  bentuk jawabannya mengikuti yang dibaca `OsintPanel.tsx`. Port dan CVE dari Shodan (VPS tidak memindai siapa pun), header, SSL, dan
+  teknologi dengan membuka situsnya sekali. Alamat jaringan lokal ditolak, juga sesudah dialihkan. Batas OSIRIS (5 per menit per
+  pengunjung) jangan dilonggarkan.
+- `bersama.cjs` (7701): `/api/cctv?region=all` dan `/api/satellites` diambil sekali lalu dibagi ke semua orang; `middleware.ts` yang
+  mengarahkannya. Tanpa ini tiap pengunjung menyalin 28 MB dan 40 orang sekaligus mematikan kontainer 1 GB. Tambahkan parameter apa
+  pun (mis. `&asli`) untuk melihat jawaban situsnya sendiri.
+- `intel/server.js` (4000): mesin entitas milik OSIRIS untuk `/api/entity/expand`, menyala 8 detik sesudah situsnya.
+- Setelan di `/etc/superfal/cctv-dunia.env`, semuanya pilihan: `CCTV_RECON=0` (mematikan RECON bila disalahgunakan),
+  `CLOUDFLARE_API_TOKEN` (lapisan Internet padam dan Asal serangan; tersembunyi tanpa itu), `AIS_API_KEY` (kapal langsung),
+  `SHODAN_API_KEY` (rincian port), `ETHERSCAN_API_KEY` dan `HELIUS_API_KEY` (dompet kripto). Daftar lengkap: `osiris/.env.example`.
 
 ## Sinkron gagal (issue berlabel `sinkron-gagal`)
 Situsnya tetap hidup dengan versi lama, jadi tidak perlu tergesa. Buka rincian Actions di issue itu, lalu ulangi di sini:
@@ -63,4 +82,5 @@ katalog itu, supaya pengumpul yang rusak tetap ketahuan.
 ## Sisi VPS
 Di repo `serfusion/portofolio`, `deploy/superfal/cctv-dunia/` (`pasang.sh`, `pembaruan.sh`, Caddy). Batasan kontainernya harus sama
 dengan `alat/jalankan.sh` di sini. Image Node.js dikunci digest di `sinkron.json` (`node`) dan ikut di `versi.json`, jadi menaikkannya
-cukup di sini; versi mayornya samakan dengan `node-version` di `sinkron.yml`.
+cukup di sini; versi mayornya samakan dengan `node-version` di `sinkron.yml`. Batas memorinya hasil ukur (Des 2026): puncak 760 MB
+dengan 40 pengunjung sekaligus dan semua pendamping menyala; kontainernya 1280 MB, atau 900 MB bila RAM VPS di bawah 3 GB.
