@@ -54,6 +54,12 @@ Situsnya tetap hidup dengan versi lama, jadi tidak perlu tergesa. Buka rincian A
 Kembali ke versi sebelumnya: hapus rilis terbaru di GitHub (Releases); VPS memasang rilis sebelumnya dalam ±15 menit. Menghentikan
 sinkron sementara: Actions > Sinkron OSIRIS > Disable workflow.
 
+## Katalog kamera
+Server yang baru menyala mengumpulkan kamera dari ±150 sumber; sebagian lambat atau menolak alamat pusat data (403). Karena itu tiap
+rilis membawa `katalog.json.gz`: hasil pengumpulan di GitHub Actions, ditambal katalog rilis sebelumnya (`alat/katalog.mjs`; cadangan
+terakhir `alat/katalog-awal.json.br`). VPS memakainya hanya untuk wilayah yang belum ia punya. Uji peramban sengaja berjalan tanpa
+katalog itu, supaya pengumpul yang rusak tetap ketahuan.
+
 ## Sisi VPS
 Di repo `serfusion/portofolio`, `deploy/superfal/cctv-dunia/` (`pasang.sh`, `pembaruan.sh`, Caddy). Batasan kontainernya harus sama
 dengan `alat/jalankan.sh` di sini. Image Node.js dikunci digest di `sinkron.json` (`node`) dan ikut di `versi.json`, jadi menaikkannya

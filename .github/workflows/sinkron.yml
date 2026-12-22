@@ -77,6 +77,10 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund --ignore-scripts --prefix .rakit/peramban playwright-core@1.63.0
           NODE_PATH="$PWD/.rakit/peramban/node_modules" PERAMBAN=chrome node alat/uji-asap.mjs http://127.0.0.1:4310 --versi "$CD_VERSI" --foto .rakit/foto --hasil .rakit/hasil.json
+      - name: Katalog kamera untuk VPS
+        run: |
+          curl -fsSL --retry 3 --max-time 120 -o .rakit/katalog-lama.json.gz "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/katalog.json.gz" || rm -f .rakit/katalog-lama.json.gz
+          node alat/katalog.mjs http://127.0.0.1:4310 .rakit/rilis/uji/simpan/cctv-catalog.json .rakit/katalog-lama.json.gz .rakit/rilis/katalog.json.gz
       - name: Catat yang perlu dirapikan
         run: node alat/catatan.mjs > .rakit/rilis/catatan.md && cat .rakit/rilis/catatan.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
@@ -85,6 +89,7 @@ jobs:
           path: |
             .rakit/rilis/cctv-dunia.tar.gz
             .rakit/rilis/versi.json
+            .rakit/rilis/katalog.json.gz
             .rakit/rilis/catatan.md
           if-no-files-found: error
           retention-days: 3

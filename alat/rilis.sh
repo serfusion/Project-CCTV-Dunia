@@ -28,7 +28,8 @@ fi
   if [ -s .rakit/perubahan.md ]; then echo; echo "**Yang baru dari OSIRIS**"; echo; head -40 .rakit/perubahan.md; fi
   if [ -s "$R/catatan.md" ]; then echo; echo "**Perlu dirapikan nanti** (tidak mengganggu pemakaian)"; echo; cat "$R/catatan.md"; fi
 } > .rakit/keterangan.md
-gh release create "$TAG" "$R/cctv-dunia.tar.gz" "$R/versi.json" --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --title "$ID" --notes-file .rakit/keterangan.md --latest
+ISI=("$R/cctv-dunia.tar.gz" "$R/versi.json"); [ ! -s "$R/katalog.json.gz" ] || ISI+=("$R/katalog.json.gz")
+gh release create "$TAG" "${ISI[@]}" --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --title "$ID" --notes-file .rakit/keterangan.md --latest
 echo "Dirilis: $TAG"
 
 # Rilis lama dibuang; yang disimpan cukup untuk kembali beberapa versi.
