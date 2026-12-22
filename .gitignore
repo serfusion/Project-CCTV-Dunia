@@ -1,0 +1,4 @@
+# Hasil rakitan, build, paket, dan foto uji
+/.rakit/
+node_modules/
+.DS_Store
