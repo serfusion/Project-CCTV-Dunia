@@ -126,6 +126,13 @@ export function terdekat(ix: Indeks, lat: number, lng: number, n: number, opsi: 
 
 export interface Tujuan { lat: number; lng: number; zoom: number; nama: string }
 
+/** Nama kota yang paling sering di antara kamera-kamera ini; bila sama banyak, yang disebut lebih dulu. */
+function kotaTerbanyak(ix: Indeks, nomor: number[]): string {
+  const n = new Map<string, number>();
+  for (const i of nomor) { const kota = rapikan(ix.semua[i].city || ''); if (kota) n.set(kota, (n.get(kota) ?? 0) + 1); }
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+}
+
 /**
  * Tempat mendarat di sekitar satu titik: di titik itu sendiri bila sudah ada cukup kamera dalam 60 km, selain itu kota
  * terdekat yang punya paling sedikit tiga kamera bergambar. Tanpa ini pengunjung mendarat di peta kosong.
@@ -140,8 +147,8 @@ export function pendaratan(ix: Indeks, lat: number, lng: number): Tujuan | null 
   urut.sort((a, b) => a.km - b.km);
   const dekat = urut.filter(u => u.km <= 60).slice(0, 60);
   if (dekat.length >= 6) {
-    const k = kerumunan(ix, dekat.map(u => u.i));
-    return { ...k, zoom: Math.min(11.5, Math.max(8.5, k.zoom)), nama: rapikan(ix.semua[dekat[0].i].city || '') };
+    const nomor = dekat.map(u => u.i), k = kerumunan(ix, nomor);
+    return { ...k, zoom: Math.min(11.5, Math.max(8.5, k.zoom)), nama: kotaTerbanyak(ix, nomor) };
   }
   const hitung = new Map<string, number[]>();
   for (const { i } of urut.slice(0, 6000)) {
@@ -232,7 +239,8 @@ export function sumberGambar(k: Kamera): Sumber {
 const TETAP = /^(?:[IVX]+|[NSEW]{1,2}|[NSEW]B|CCTV|PTZ|US|UK|USA|SR|FM|IH|SH|HWY|TV|JL|KM|RS|SD|SMP|SMA|SMK|BRT|TOL|\S*\d\S*)$/;
 /** NAMA YANG BERTERIAK menjadi Nama Biasa; singkatan jalan dan yang berangka dibiarkan. "TV316 -- I-80 : 6th" menjadi "TV316 · I-80: 6th". */
 export function rapikan(nama: string): string {
-  const n = nama.replace(/\s+/g, ' ').replace(/ -{2,} /g, ' · ').replace(/ : /g, ': ').trim();
+  // Satu-satunya kota di Indonesia yang ditulis sumbernya dalam bahasa Inggris.
+  const n = nama.replace(/\s+/g, ' ').replace(/ -{2,} /g, ' · ').replace(/ : /g, ': ').replace(/\bSouth Tangerang\b/g, 'Tangerang Selatan').trim();
   if (n.length < 4 || /\p{Ll}/u.test(n) || !/\p{Lu}{3}/u.test(n)) return n;
   return n.split(' ').map(k => (TETAP.test(k) ? k : k.toLowerCase().replace(/(^|[^\p{L}'’])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()))).join(' ');
 }
