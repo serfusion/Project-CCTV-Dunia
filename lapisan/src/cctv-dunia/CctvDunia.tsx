@@ -171,7 +171,7 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
 
   /* ── Pendaratan pertama ── */
   const [rumah, setRumah] = useState<Titik | null>(null);
-  const batal = useRef(false), sudah = useRef(false);
+  const batal = useRef(false), sudah = useRef(false), mendarat = useRef<Tujuan | null>(null);
   useEffect(() => {
     terimaRumah = setRumah;
     const hentikan = () => { batal.current = true; };
@@ -184,7 +184,7 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
     if (ix) {
       const ke = pendaratan(ix, rumah.lat, rumah.lng);
       sudah.current = true;
-      if (ke) pergi(ke);
+      if (ke) { mendarat.current = ke; pergi(ke); }
       return;
     }
     // Katalog kamera belum tiba juga: tetap terbang ke kota pengunjung.
@@ -198,8 +198,12 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
   useEffect(() => {
     if (!pusat || dunia) { setTempat(undefined); return; }
     let hidup = true;
-    placeAt(pusat.lat, pusat.lng).then(p => { if (hidup) setTempat(p); }).catch(() => {});
-    return () => { hidup = false; };
+    const tanya = () => { mendarat.current = null; placeAt(pusat.lat, pusat.lng).then(p => { if (hidup) setTempat(p); }).catch(() => {}); };
+    // Di tempat mendarat pertama namanya sudah diketahui: daftar nama tempat (1,4 MB) menunggu sampai gambar kameranya tampil.
+    const m = mendarat.current, disana = m !== null && Math.abs(pusat.lat - m.lat) + Math.abs(pusat.lng - m.lng) < 0.3;
+    if (disana) setTempat({ city: m.nama, label: m.nama }); else tanya();
+    const h = disana ? setTimeout(tanya, 9000) : undefined;
+    return () => { hidup = false; clearTimeout(h); };
   }, [pusat, dunia]);
   const diLayar = useMemo(() => (ix && pusat?.bounds && !dunia ? hitungDalam(ix, pusat.bounds) : ix?.semua.length ?? 0), [ix, pusat, dunia]);
 
