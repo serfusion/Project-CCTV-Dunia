@@ -298,11 +298,8 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
   useEffect(() => {
     const tekan = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || ['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement | null)?.tagName ?? '')) return;
-      // Grafik $OSIRIS tidak punya jalan keluar lewat papan tik.
-      const grafik = document.querySelector<HTMLElement>('main > .status-bar-desktop > .fixed.inset-0');
-      if (grafik) { e.stopPropagation(); grafik.click(); return; }
       // Dilihat paling awal, sebelum panel lain menutup dirinya karena tombol yang sama.
-      if (document.querySelector(".cd-lapis [role='dialog'], main > .status-bar-desktop [role='menu'], body > .fixed.inset-4, main > [style*='--wall-w']:is(.inset-2, .md\\:w-auto)")) return;
+      if (document.querySelector(".cd-lapis [role='dialog'], body > .fixed.inset-4, main > [style*='--wall-w']:is(.inset-2, .md\\:w-auto)")) return;
       setTimeout(() => { if (!e.defaultPrevented) esc.current(); }, 0);
     };
     window.addEventListener('keydown', tekan, true);
@@ -366,7 +363,7 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
 
         {hp && tampil && (
           <BilahHp aktif={jelajah ? 'jelajah' : panelHp === 'layers' ? 'lapisan' : rute || navigasi ? 'rute' : mengundi ? 'acak' : null} navigasi={navigasi} lembar={lembar} setLembar={setLembar}
-            onTentang={() => setTentang(true)} onPanel={p => { setJelajah(false); setPanelHp(p); }} onPeta={() => { setJelajah(false); setPanelHp(null); if (rute) setRute(false); }}
+            onTentang={() => setTentang(true)} onPanel={p => { setJelajah(false); setPanelHp(p); }}
             onTombol={id => {
               if (id === 'acak') { setPanelHp(null); void onAcak(); return; }
               if (id === 'jelajah') { setPanelHp(null); setJelajah(!jelajah); return; }

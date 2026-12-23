@@ -63,6 +63,11 @@ export const TAMBALAN = [
   { berkas: PENAMPIL, nama: 'siaran bertahap', cari: 'new Hls({ enableWorker: false })', ganti: 'new Hls({ enableWorker: false, progressive: true })' },
 
   // ── RECON ──
+  // Halaman memasang pintunya (Recon.tsx); panelnya sendiri baru diambil sesudah passwordnya dikirim. Kalau tambalan ini hilang panelnya
+  // tampil tanpa pintu, dan semua alatnya hanya dijawab "terkunci" oleh middleware.ts.
+  { berkas: HALAMAN, nama: 'kunci RECON', wajib: true, cari: "import('@/components/OsintPanel')", ganti: "import('@/cctv-dunia/Recon')" },
+  // Asisten OI punya alat RECON yang sama. Satu di antaranya bertanya langsung dari peramban; lewat server kita, ikut terkunci.
+  { berkas: 'src/lib/oi/assist/recon.ts', nama: 'kebocoran data lewat pintu RECON', cari: /`https:\/\/api\.xposedornot\.com\/v1\/breach-analytics\?email=\$\{t\}`, external: true/, ganti: '`/api/osint/leaks?email=${t}`' },
   // Di HP, OSIRIS tidak meneruskan letak hasilnya ke peta, jadi "Lokasi IP saya" selalu gagal di sana.
   {
     berkas: HALAMAN, nama: 'letak hasil RECON di HP', cari: /(<OsintPanel isOpen=\{true\}[^\n]*isMobile=\{true\}[^\n]*?) \/>/,
@@ -79,6 +84,8 @@ export const TAMBALAN = [
   // Hasil SSL menulis semua keterangannya dua kali; yang kedua cukup sisanya.
   { berkas: RECON, nama: 'hasil SSL sekali saja', cari: /(<ResultRow label="SANs"[^\n]*\n\s*)\{renderFallback\(\)\}/, ganti: "$1{renderFallbackExcluding(['target', 'protocol', 'tls_version', 'cipher', 'cipher_suite', 'valid', 'issuer', 'subject', 'expires', 'not_after', 'sans', 'timestamp', 'cached'])}" },
 
+  // Dokumentasi API tidak dipasang di sini, jadi kalimat yang mengantar ke sana ikut dilepas (tautannya sendiri disembunyikan gaya.css).
+  { berkas: 'src/components/oi/engine.tsx', nama: 'ajakan ke dokumentasi API', cari: /; also on the\{' '\}\s*<a href="\/docs[^>]*>[^<]*<\/a>/, ganti: '' },
   // Huruf dari server sendiri, bukan Google Fonts.
   { berkas: 'src/app/globals.css', nama: 'huruf Google', cari: /^@import url\(['"]https:\/\/fonts\.googleapis\.com[^\n]*\n/, ganti: '' },
 ];

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # cek.sh: memutuskan apakah rilis baru perlu dibangun (dipakai .github/workflows/sinkron.yml).
 #
-# Tiap jam: hanya bila OSIRIS berubah. Bila percobaan terakhir gagal, dicoba lagi tiap enam jam, atau segera sesudah OSIRIS
-# berubah lagi. Dorongan ke repo ini dan tombol "Run workflow" selalu membangun.
+# Dari jadwal: hanya bila OSIRIS berubah, atau ada dorongan ke repo ini yang belum pernah dirilis. Bila percobaan terakhir gagal,
+# dicoba lagi enam jam kemudian, atau segera sesudah OSIRIS berubah lagi. Dorongan dan tombol "Run workflow" selalu membangun.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 baca() { node -p "JSON.parse(require('fs').readFileSync('sinkron.json','utf8')).$1"; }
@@ -15,10 +15,15 @@ done
 
 PERLU=true
 if [ "${GITHUB_EVENT_NAME:-schedule}" = schedule ]; then
-  GAGAL="$(gh issue list --label sinkron-gagal --state open --json title --jq '.[0].title // ""')"
+  read -r KAPAN GAGAL <<<"$(gh issue list --label sinkron-gagal --state open --json title,updatedAt --jq '.[0] // empty | .updatedAt + " " + .title')" || true
+  # GitHub hanya menyimpan satu yang menunggu giliran, jadi jadwal bisa menggeser dorongan yang sedang antre. Dibandingkan dengan
+  # tag, bukan rilisnya: rilis yang sengaja dihapus untuk kembali ke versi lama tidak dibangun lagi (tagnya tetap ada).
+  TAG="$(git ls-remote --tags --sort=-v:refname origin 'v*' | sed -n '1s|.*refs/tags/||p')"
+  BELUM="$(gh api "repos/$GITHUB_REPOSITORY/compare/$TAG...$(git rev-parse HEAD)" --jq '[.files[].filename | select(endswith(".md") | not)] | length' || true)"
+  [[ "$BELUM" =~ ^[0-9]+$ ]] || BELUM=0
   if [ -n "$GAGAL" ]; then
-    if [[ "$GAGAL" == *"${BARU:0:7}"* ]] && [ $((10#$(date -u +%H) % 6)) -ne 0 ]; then PERLU=false; fi
-  elif [ "$BARU" = "$LAMA" ]; then
+    if [[ "$GAGAL" == *"${BARU:0:7}"* ]] && [ $(($(date +%s) - $(date -d "$KAPAN" +%s))) -lt 21000 ]; then PERLU=false; fi
+  elif [ "$BARU" = "$LAMA" ] && [ "$BELUM" = 0 ]; then
     PERLU=false
     # GitHub mematikan jadwal di repo yang 60 hari tanpa kegiatan. Bila OSIRIS lama tidak berubah, dicatat masih dipantau.
     if [ $(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 )) -ge 45 ]; then

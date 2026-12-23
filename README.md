@@ -3,17 +3,16 @@
 Peta CCTV langsung dari seluruh dunia: **https://cctv.superfal-dev.com/**
 
 Mesinnya [OSIRIS](https://github.com/simplifaisoul/osiris) (lisensi MIT), yang mengumpulkan lebih dari 80 ribu kamera publik di
-seratusan negara dari dinas perhubungan dan pemerintah kota, ditambah cuaca, gempa, pesawat, kapal, satelit, dan alat RECON. Semua
-fiturnya terpasang di sini. Tampilannya dibuat ulang supaya halus dan mudah dipakai, dan mesinnya ikut diperbarui sendiri setiap
-kali OSIRIS berubah.
+seratusan negara dari dinas perhubungan dan pemerintah kota, ditambah cuaca, gempa, pesawat, kapal, satelit, dan alat RECON (dengan
+password). Tampilannya dibuat ulang supaya halus dan mudah dipakai, dan mesinnya ikut diperbarui sendiri setiap kali OSIRIS berubah.
 
 <p>
   <img src="gambar/komputer.jpg" alt="CCTV Dunia di komputer: bola dunia dengan 83 ribu kamera di 109 negara" width="73%">
   <img src="gambar/hp.jpg" alt="CCTV Dunia di HP" width="23%">
 </p>
 <p>
-  <img src="gambar/recon.jpg" alt="Alat Recon di komputer: celah keamanan scanme.nmap.org" width="73%">
-  <img src="gambar/hp-recon.jpg" alt="Alat Recon di HP" width="23%">
+  <img src="gambar/recon.jpg" alt="Recon yang sudah dibuka, di komputer: celah keamanan scanme.nmap.org" width="73%">
+  <img src="gambar/hp-recon.jpg" alt="Recon terkunci di HP: menanyakan password" width="23%">
 </p>
 
 ## Yang berbeda dari OSIRIS
@@ -27,11 +26,13 @@ kali OSIRIS berubah.
   [`serfusion/bang-motion`](https://github.com/serfusion/bang-motion) (`references/ui-motion.md`).
 - **Lebih ringan.** Siaran diputar sambil diunduh (kamera Yogyakarta mulai ±3 detik, tadinya ±19), tanpa blur berlapis, huruf dari
   server sendiri.
-- **RECON tanpa server tambahan.** Di OSIRIS alat pindainya butuh server terpisah; di sini sudah ikut di dalamnya. Port dan celah
-  keamanan dibaca dari Shodan, jadi server ini tidak memindai siapa pun.
+- **RECON berpassword.** Ditanyakan di tiap kunjungan dan tidak diingat peramban; di servernya pun hanya ada hash-nya. Alat pindainya
+  tidak butuh server tambahan seperti di OSIRIS. Port dan celah keamanan dibaca dari Shodan, jadi server ini tidak memindai siapa pun.
 - **Tahan ramai.** Daftar kamera (28 MB) dipadatkan sekali untuk semua pengunjung, bukan sekali per orang.
 - **Bahasa Indonesia dan Inggris**, navigasi bawah di HP, tombol yang ramah jari, dan animasi yang mati bila perangkat memintanya.
 - **Tanpa pencatatan pengunjung.** Kode asli mengirim alamat IP tiap pengunjung ke server analitik milik OSIRIS; di sini dibuang.
+- **Hanya petanya.** Donasi, grafik $OSIRIS, dan dokumentasi API milik OSIRIS tidak dipasang; semuanya ada di
+  [repo OSIRIS](https://github.com/simplifaisoul/osiris).
 
 ## Susunan
 
@@ -41,7 +42,7 @@ kali OSIRIS berubah.
 | `lapisan/` | tampilan kita: komponen di `src/cctv-dunia/`, berkas pengganti di `ganti/`, dan `tambalan.mjs` (titik sambung ke kode OSIRIS) |
 | `lapisan/pelayan/` | server kecil yang berjalan bersama situsnya: pemindai RECON dan salinan daftar kamera untuk semua pengunjung |
 | `alat/` | perakit, penyinkron, pengemas, dan pengujinya |
-| `.github/workflows/sinkron.yml` | sinkron otomatis tiap jam |
+| `.github/workflows/sinkron.yml` | sinkron otomatis, beberapa kali sehari |
 | `sinkron.json` | versi OSIRIS yang sedang dipakai |
 
 `node alat/rakit.mjs` menyusun `osiris/` + `lapisan/` menjadi aplikasi Next.js biasa di `.rakit/app/`.
@@ -49,7 +50,7 @@ kali OSIRIS berubah.
 ## Sinkron otomatis
 
 ```
-OSIRIS berubah ──► GitHub Actions (tiap jam) ──► rakit ► bangun ► jalankan ► uji di peramban
+OSIRIS berubah ──► GitHub Actions (berkala) ──► rakit ► bangun ► jalankan ► uji di peramban
                                                           │ lolos                    │ gagal
                                                           ▼                          ▼
                               VPS (tiap 15 menit) ◄── rilis baru          issue dibuka, situs tetap
@@ -78,6 +79,9 @@ pendampingnya, jadi hanya jalan di paket jadi: `npm run build` di folder yang sa
 ```bash
 bash alat/kemas.sh uji-lokal && bash alat/jalankan.sh .rakit/rilis/cctv-dunia.tar.gz
 ```
+
+Password RECON di sana `sandi-uji`. Di server lain, isi `CCTV_RECON_SANDI` dengan hash scrypt passwordnya (bentuknya di
+`lapisan/src/cctv-dunia/tanda.ts`); selama kosong, RECON tertutup.
 
 ## Lisensi
 

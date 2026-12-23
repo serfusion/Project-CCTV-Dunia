@@ -107,6 +107,8 @@ function tulis(berkas) {
     mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, isi); ditulis++;
   }
+  // Simpanan build Turbopack pernah tertinggal satu perubahan CSS: hasilnya memuat gaya yang lama.
+  if (ditulis || dihapus) rmSync(join(TUJUAN, '.next/cache'), { recursive: true, force: true });
   return { ditulis, dihapus };
 }
 function* telusuriBerkasKita(folder) {

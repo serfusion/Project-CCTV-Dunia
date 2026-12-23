@@ -1,4 +1,4 @@
-/** Teks panel RECON, baris status, dan menu dukungan OSIRIS. Dipakai terjemah.ts; aturan isiannya sama. */
+/** Teks panel RECON dan baris status OSIRIS. Dipakai terjemah.ts; aturan isiannya sama. */
 export const RECON: Record<string, readonly [id: string, en?: string]> = {
   // Kepala panel dan kelompok alat
   'RECON TOOLKIT': ['Alat Recon', 'Recon tools'], 'OSIRIS RECON TOOLKIT': ['Alat Recon', 'Recon tools'], TOOLS: ['alat', 'tools'], MODULES: ['alat', 'tools'],
@@ -100,8 +100,7 @@ export const RECON: Record<string, readonly [id: string, en?: string]> = {
 
   // Baris status di dasar layar
   'STATUS:': ['Data:', 'Data:'], 'Backend connection status': ['Keadaan data langsung'], CONNECTING: ['Menyambung', 'Connecting'], DISCONNECTED: ['Terputus', 'Disconnected'], ERROR: ['Terganggu', 'Error'], LAYERS: ['lapisan', 'layers'], 'Number of active data layers': ['Jumlah lapisan yang menyala'], ENTITIES: ['objek', 'objects'], 'Tracked entities on map': ['Jumlah objek di peta', 'Objects on the map'], 'SOLAR:': ['Matahari:', 'Solar:'], 'N/A': ['tidak ada', 'n/a'],
-  ONLINE: ['Online', 'Online'], Docs: ['API', 'API'], 'Documentation & API Reference': ['Dokumentasi API OSIRIS', 'OSIRIS API documentation'], Privacy: ['Privasi'], 'Data & Privacy': ['Data dan privasi'], 'Data and Privacy': ['Data dan privasi'],
-  SUPPORT: ['Dukung', 'Support'], 'SUPPORT ON KO-FI': ['Dukung lewat Ko-fi', 'Support on Ko-fi'], 'Tip once or monthly': ['Sekali atau tiap bulan'], 'BUY MERCH': ['Beli merchandise', 'Buy merch'], '$OSIRIS LIVE CHART': ['Grafik $OSIRIS', '$OSIRIS live chart'],
+  ONLINE: ['Online', 'Online'],
   CURSOR: ['Kursor', 'Cursor'], LOCATION: ['Tempat', 'Place'], 'Cursor coordinates (hover over map)': ['Letak kursor di peta', 'Where the cursor is on the map'], 'Reverse-geocoded location name': ['Nama tempat di bawah kursor', 'The place under the cursor'], 'HOVER MAP': ['arahkan ke peta', 'point at the map'], ZOOM: ['Zoom', 'Zoom'], 'Current zoom level': ['Tingkat zoom sekarang'],
   Press: ['Tekan'], 'for shortcuts ·': ['pintasan ·', 'shortcuts ·'], 'fullscreen ·': ['layar penuh ·', 'full screen ·'], 'reset view': ['seluruh dunia', 'whole world'], 'Press ? to see all keyboard shortcuts': ['Tekan ? untuk semua pintasan'], 'Depth:': ['Kedalaman:'], 'Time:': ['Waktu:'],
   'Map camera controls': ['Kendali peta'], 'Pan north': ['Geser ke utara'], 'Pan south': ['Geser ke selatan'], 'Pan west': ['Geser ke barat'], 'Pan east': ['Geser ke timur'],

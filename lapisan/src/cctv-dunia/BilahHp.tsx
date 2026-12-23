@@ -1,10 +1,10 @@
 'use client';
 /** Navigasi bawah di HP: lima tombol yang terbaca, semua alat lain ada di lembar "Lainnya". */
-import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bluetooth, BookOpen, ChartColumn, ChartLine, Compass, Dices, Ellipsis, HeartHandshake, Info, Layers, Newspaper, Orbit, Radar, Route, Share2, type LucideIcon } from 'lucide-react';
+import { Bluetooth, ChartColumn, Compass, Dices, Ellipsis, Info, Layers, LockKeyhole, Newspaper, Orbit, Radar, Route, Share2, type LucideIcon } from 'lucide-react';
 import { setBahasa, useBahasa, type KunciTeks } from './bahasa';
 import { KURVA, PEGAS } from './gerak';
+import { useReconTerbuka } from './kunci';
 
 export type PanelHp = 'layers' | 'markets' | 'intel' | 'search' | 'recon' | 'remote' | 'oi' | null;
 type Tombol = 'jelajah' | 'lapisan' | 'acak' | 'rute' | 'lainnya';
@@ -15,21 +15,6 @@ const LAIN: { panel: Exclude<PanelHp, null>; teks: KunciTeks; Ikon: LucideIcon }
   { panel: 'recon', teks: 'recon', Ikon: Radar }, { panel: 'oi', teks: 'oi', Ikon: Orbit }, { panel: 'intel', teks: 'berita', Ikon: Newspaper },
   { panel: 'markets', teks: 'pasar', Ikon: ChartColumn }, { panel: 'remote', teks: 'remote', Ikon: Bluetooth }, { panel: 'search', teks: 'bagikan', Ikon: Share2 },
 ];
-
-/**
- * Dua tombol OSIRIS di pojok kanan atas HP. Tombolnya disembunyikan gaya.css dan ditekan dari lembar ini, jadi isinya tetap
- * milik OSIRIS. Bila hulu menghapus salah satunya, butirnya ikut hilang dari lembar.
- */
-const POJOK = 'main > .absolute.top-3.right-3 > div >';
-const ASLI: { teks: KunciTeks; Ikon: LucideIcon; tombol: string }[] = [
-  { teks: 'token', Ikon: ChartLine, tombol: `${POJOK} button` }, { teks: 'dukung', Ikon: HeartHandshake, tombol: `${POJOK} div > button[aria-haspopup='menu']` },
-];
-const tombolAsli = (pemilih: string) => document.querySelector<HTMLButtonElement>(pemilih);
-/** Pojok itu baru dipasang OSIRIS lagi sesudah perencana rute tertutup, jadi tombolnya ditunggu sebentar. */
-function tekan(pemilih: string, sisa = 20) {
-  const b = tombolAsli(pemilih);
-  if (b) b.click(); else if (sisa) setTimeout(tekan, 25, pemilih, sisa - 1);
-}
 
 export function PilihBahasa() {
   const { bahasa, t } = useBahasa();
@@ -46,13 +31,11 @@ export function PilihBahasa() {
 
 interface Props {
   aktif: Tombol | null; navigasi: boolean; lembar: boolean; setLembar: (b: boolean) => void;
-  onTombol: (t: Exclude<Tombol, 'lainnya'>) => void; onPanel: (p: PanelHp) => void; onPeta: () => void; onTentang: () => void;
+  onTombol: (t: Exclude<Tombol, 'lainnya'>) => void; onPanel: (p: PanelHp) => void; onTentang: () => void;
 }
-export default function BilahHp({ aktif, navigasi, lembar, setLembar, onTombol, onPanel, onPeta, onTentang }: Props) {
+export default function BilahHp({ aktif, navigasi, lembar, setLembar, onTombol, onPanel, onTentang }: Props) {
   const { t } = useBahasa();
-  const [asli, setAsli] = useState(ASLI);
-  const tertutup = aktif === 'rute';
-  useEffect(() => { if (lembar && !tertutup) setAsli(ASLI.filter(a => tombolAsli(a.tombol))); }, [lembar, tertutup]);
+  const reconTerbuka = useReconTerbuka();
   const kini = lembar ? 'lainnya' : aktif;
   return (
     <>
@@ -63,9 +46,7 @@ export default function BilahHp({ aktif, navigasi, lembar, setLembar, onTombol, 
               drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(_e, i) => { if (i.offset.y > 70 || i.velocity.y > 500) setLembar(false); }}>
               <i className="cd-pegangan" />
               <ul>
-                {LAIN.map(({ panel, teks, Ikon }) => <li key={panel}><button type="button" onClick={() => { setLembar(false); onPanel(panel); }}><Ikon aria-hidden />{t(teks)}</button></li>)}
-                {!navigasi && asli.map(({ teks, Ikon, tombol }) => <li key={teks}><button type="button" onClick={() => { setLembar(false); onPeta(); setTimeout(tekan, 0, tombol); }}><Ikon aria-hidden />{t(teks)}</button></li>)}
-                <li><a href="/docs"><BookOpen aria-hidden />{t('dokumentasi')}</a></li>
+                {LAIN.map(({ panel, teks, Ikon }) => <li key={panel}><button type="button" onClick={() => { setLembar(false); onPanel(panel); }}><Ikon aria-hidden />{t(teks)}{panel === 'recon' && !reconTerbuka && <LockKeyhole className="cd-terkunci" aria-hidden />}</button></li>)}
                 <li><button type="button" onClick={() => { setLembar(false); onTentang(); }}><Info aria-hidden />{t('tentang')}</button></li>
               </ul>
               <div className="cd-lembar-kaki"><span>{t('bahasa')}</span><PilihBahasa /></div>

@@ -28,7 +28,7 @@ const lulus = [], gagal = [], catatan = [];
 const cek = (nama, benar, rinci = '') => { (benar ? lulus : gagal).push(rinci ? `${nama}: ${rinci}` : nama); console.log(`${benar ? 'v' : 'X'} ${nama}${rinci ? ` (${rinci})` : ''}`); return benar; };
 const catat = t => { catatan.push(t); console.log(`~ ${t}`); };
 const ambil = async (jalur, opsiAmbil) => fetch(`${url}${jalur}`, { signal: AbortSignal.timeout(20_000), ...opsiAmbil });
-const tanya = jalur => ambil(jalur).then(async r => ({ kode: r.status, isi: await r.text() }), e => ({ kode: 0, isi: String(e.message ?? e) }));
+const tanya = (jalur, opsiAmbil) => ambil(jalur, opsiAmbil).then(async r => ({ kode: r.status, isi: await r.text() }), e => ({ kode: 0, isi: String(e.message ?? e) }));
 
 /* ── Server ── */
 const sehat = await ambil('/api/health').then(r => r.json()).catch(e => ({ status: String(e) }));
@@ -38,13 +38,31 @@ cek('versi yang benar', cd && (!opsi('versi') || cd.versi?.id === opsi('versi'))
 const depan = await ambil('/').then(r => r.text()).catch(() => '');
 cek('judul halaman milik CCTV Dunia', /<title>[^<]*CCTV Dunia/.test(depan));
 
+// RECON hanya untuk yang tahu passwordnya: panelnya terkunci (Recon.tsx), dan alamat API-nya ditolak tanpa tanda masuk (middleware.ts).
+const SANDI = 'sandi-uji'; // dipasang alat/jalankan.sh
+const ketuk = sandi => tanya('/api/cd/recon', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sandi }) }).then(r => { try { return { kode: r.kode, ...JSON.parse(r.isi) }; } catch { return { kode: r.kode }; } });
+for (const j of ['/api/scanner?type=headers&target=example.com', '/api/osint/dns?domain=example.com', '/api/chain/daily?days=1']) { const { kode } = await tanya(j); cek(`RECON terkunci: ${j.split('?')[0]}`, kode === 401, `${kode}`); }
+const keliru = await ketuk('bukan-sandinya');
+cek('RECON: password salah ditolak', keliru.kode === 401 && !keliru.tanda, `${keliru.kode}`);
+const { tanda = '' } = await ketuk(SANDI), kepala = { headers: { 'x-cd-recon': tanda } };
+cek('RECON: password benar diterima', !!tanda);
+// Alat baru dari OSIRIS yang memakai alamat lain harus ikut dijaga.
+const DIJAGA = /^\/api\/(osint|scanner|chain)$/, UMUM = ['/api/geo', '/api/ai/overview'];
+const dipanggil = new Set(['OsintPanel', 'FingerprintSearch', 'ChainBrief', 'DonBotScan'].map(f => new URL(`../osiris/src/components/${f}.tsx`, import.meta.url)).filter(existsSync)
+  .flatMap(f => readFileSync(f, 'utf8').match(/\/api\/(?:ai\/)?[\w-]+/g) ?? []));
+const luput = [...dipanggil].filter(a => !DIJAGA.test(a) && !UMUM.includes(a));
+if (luput.length) catat(`alat RECON memakai alamat yang belum dijaga password (matcher di middleware.ts dan DIJAGA di kunci.ts): ${luput.join(', ')}`);
+
 // RECON memakai server pindai kita sendiri (lapisan/pelayan/pindai.cjs). Situs yang ditanya sedang terganggu bukan alasan menahan rilis.
-const pindai = await tanya('/api/scanner?type=headers&target=example.com');
+const pindai = await tanya('/api/scanner?type=headers&target=example.com', kepala);
 cek('RECON: server pindai menjawab', ![0, 403, 404].includes(pindai.kode) && !/not configured|unreachable/i.test(pindai.isi), `${pindai.kode}`);
 if (pindai.kode !== 200) catat(`RECON: pemeriksaan header example.com menjawab ${pindai.kode}: ${pindai.isi.slice(0, 120)}`);
-const lokal = await tanya('/api/scanner?type=headers&target=127.0.0.1');
+const lokal = await tanya('/api/scanner?type=headers&target=127.0.0.1', kepala);
 cek('RECON: alamat jaringan lokal ditolak', lokal.kode === 403, `${lokal.kode}`);
-for (const j of ['/docs', '/privacy']) { const { kode } = await tanya(j); if (kode !== 200) catat(`halaman ${j} menjawab ${kode}`); }
+// Bagian OSIRIS untuk pengembang tidak dipasang di sini.
+const terpasang = [];
+for (const j of ['/docs', '/privacy', '/api/mcp', '/api/sdk/stream', '/api/entity/expand?type=country&id=Indonesia', '/api/ai/briefing']) if ((await tanya(j)).kode !== 404) terpasang.push(j);
+cek('dokumentasi dan API pengembang tidak dipasang', !terpasang.length, terpasang.join(', '));
 
 /* ── Peramban ── */
 const b = await chromium.launch({ channel: process.env.PERAMBAN || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -93,9 +111,29 @@ async function pegangan(p) {
 }
 const tunggu = (p, fn, arg, batas = 60_000) => p.waitForFunction(fn, arg, { timeout: batas, polling: 300 }).then(() => true, () => false);
 
-/** RECON: panelnya terbuka dan hasilnya tampil. Jawaban servernya dibuat tetap, supaya yang diuji tampilannya, bukan internet. */
+/** Donasi, koin, dan komunitas OSIRIS tidak ditampilkan. Bila OSIRIS menaruhnya di tempat baru, situsnya tetap diperbarui dan ini dicatat. */
+async function promosi(p, nama) {
+  // Berita boleh menyebut donasi; yang dicari tombol dan tautannya.
+  const ada = await p.evaluate(() => [document.body.innerText.match(/\$OSIRIS|pump\.fun|ko-?fi\b|buy me a/i)?.[0],
+    ...[...document.querySelectorAll('a[href], button')].filter(a => a.checkVisibility()).flatMap(a => {
+      const nama = `${a.innerText} ${a.title} ${a.ariaLabel ?? ''}`.trim(), ke = a.getAttribute('href') ?? '';
+      return /ko-fi|discord|x\.com\/soul|patreon|sponsors|\/docs|\/privacy/.test(ke) ? [ke] : nama.length < 60 && /donat|sponsor|\bmerch|support (us|osiris|the)/i.test(nama) ? [nama] : [];
+    })].filter(Boolean));
+  if (ada.length) catat(`${nama}: ada donasi, promosi, atau dokumentasi OSIRIS yang ikut tampil: ${[...new Set(ada)].join(', ')}`);
+}
+
+/** RECON: terkunci sampai passwordnya benar, lalu hasilnya tampil. Jawaban alatnya dibuat tetap, supaya yang diuji tampilannya, bukan internet. */
 async function recon(p, nama, pemilih) {
-  await p.route('**/api/scanner?**', r => r.fulfill({ json: { target: 'example.com', http_status: '200 OK', grade: 'B', present: 'penanda-uji-asap', missing: 'Permissions-Policy' } }));
+  const sandi = p.locator('.cd-sandi input');
+  await sandi.waitFor().catch(() => {});
+  if (!cek(`${nama}: RECON menanyakan password`, await sandi.count() === 1 && await p.locator('.cd-recon .grid button').count() === 0)) return;
+  await p.waitForTimeout(600); await potret(p, `${nama.toLowerCase()}-pintu`);
+  await sandi.fill(SANDI); await sandi.press('Enter');
+  let diminta = '';
+  await p.route('**/api/scanner?**', r => {
+    diminta = new URL(r.request().url()).searchParams.get('target');
+    return r.fulfill({ json: { target: 'example.com', http_status: '200 OK', grade: 'B', present: 'penanda-uji-asap', missing: 'Permissions-Policy' } });
+  });
   const panel = p.locator(pemilih).first(), alat = panel.locator('.grid button');
   await alat.first().waitFor().catch(() => {});
   if (!cek(`${nama}: RECON terbuka`, await alat.count() >= 10, `${await alat.count()} alat`)) return;
@@ -103,8 +141,8 @@ async function recon(p, nama, pemilih) {
   if (!await header.count()) { catat('RECON: alat pemeriksa header tidak ketemu, tampilan hasilnya tidak diuji'); return; }
   await header.click();
   const isian = panel.locator('.flex-col.gap-1\\.5 input').first();
-  await isian.fill('example.com'); await isian.press('Enter');
-  cek(`${nama}: hasil RECON tampil`, await panel.getByText('penanda-uji-asap').first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  await isian.fill('https://example.com/halaman'); await isian.press('Enter'); // alamat yang ditempel utuh dipangkas (kunci.ts)
+  cek(`${nama}: hasil RECON tampil`, await panel.getByText('penanda-uji-asap').first().waitFor({ timeout: 10_000 }).then(() => true, () => false) && diminta === 'example.com', diminta);
   await p.waitForTimeout(600);
 }
 const zoom = p => p.evaluate(() => window.__osirisMap?.getZoom?.() ?? 99);
@@ -119,7 +157,7 @@ async function desktop() {
     if (hilang.length) catat(`lapisan peta berganti nama di OSIRIS: ${hilang.join(', ')}`);
     if (!daftar.includes(true)) catat('daftar kamera tidak lagi lewat salinan bersama (bersama.cjs, middleware.ts): server bisa kehabisan memori saat ramai');
     cek('Komputer: terbuka pada seluruh dunia', await zoom(p) < 4, `zoom ${(await zoom(p)).toFixed(1)}`);
-    await potret(p, 'komputer');
+    await potret(p, 'komputer'); await promosi(p, 'Komputer');
 
     // Membuka kamera dari deretan, lalu menutupnya dengan Esc.
     await p.locator('.cd-kartu[data-kartu] .cd-kartu-tombol').first().click();
@@ -139,6 +177,12 @@ async function desktop() {
     await p.locator('main > [data-hud].absolute.right-2 button').first().click();
     await recon(p, 'Komputer', 'main > [data-hud].absolute.right-2 .glass-panel');
     await potret(p, 'recon');
+
+    // Selalu ditanya: sesudah halamannya dimuat ulang, terkunci lagi.
+    await p.reload({ waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('.cd-lapis[data-siap]', { state: 'attached', timeout: 90_000 }).catch(() => {});
+    await p.locator('main > [data-hud].absolute.right-2 button').first().click();
+    cek('Komputer: password ditanya lagi di kunjungan berikutnya', await p.locator('.cd-sandi input').waitFor().then(() => true, () => false) && await p.locator('.cd-recon .grid button').count() === 0);
   } finally { await tutup(); }
 }
 
@@ -159,7 +203,7 @@ async function hp() {
     await p.keyboard.press('Escape');
     await tunggu(p, () => !document.querySelector("main > [style*='--wall-w']"), null, 10_000);
 
-    await p.locator('.cd-nav button').last().tap();
+    await p.locator('.cd-nav button').last().tap(); await p.locator('.cd-lembar').waitFor(); await promosi(p, 'HP');
     await p.locator('.cd-lembar button', { hasText: /recon/i }).tap();
     await recon(p, 'HP', 'main > .fixed.glass-panel');
     await potret(p, 'hp-recon');
@@ -180,9 +224,6 @@ cek('katalog kamera penuh', jumlah >= 20_000, `${jumlah} kamera`);
 // Semua orang menerima salinan yang sama (lapisan/pelayan/bersama.cjs). Tanpa itu, sebanyak ini menghabiskan memori kontainernya.
 const serentak = await Promise.all(Array.from({ length: 40 }, () => ambil('/api/cctv?region=all').then(async r => { for await (const _ of r.body); return r.status; }).catch(() => 0)));
 cek('40 pengunjung sekaligus', serentak.every(k => k === 200) && (await tanya('/api/health')).kode === 200, `${serentak.filter(k => k === 200).length} terlayani`);
-// Mesin entitas OSIRIS menyusul beberapa detik sesudah situsnya; saat ini mestinya sudah lama siap.
-const entitas = await tanya('/api/entity/expand?type=country&id=Indonesia');
-if (entitas.kode !== 200) catat(`mesin entitas OSIRIS menjawab ${entitas.kode}: ${entitas.isi.slice(0, 120)}`);
 
 /* ── Apakah gaya kita masih menempel pada elemen OSIRIS? ── */
 if (process.argv.includes('--tandai')) {

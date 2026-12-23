@@ -42,12 +42,11 @@ export default function Tentang({ jumlah, negara, onTutup }: { jumlah: number; n
         <p>{t('tentangIsi', { n: angka(jumlah || 82_000), m: angka(negara || 109) })}</p>
         <h3>{t('mesinJudul')}</h3>
         <p>{t('mesinIsi')}</p>
-        <p className="cd-tautan"><Tautan ke={OSIRIS}>{t('lihatKode')}</Tautan><Tautan ke={SITUS}>{t('kodeSitus')}</Tautan><Tautan ke="/docs">{t('dokumentasi')}</Tautan></p>
+        <p className="cd-tautan"><Tautan ke={OSIRIS}>{t('lihatKode')}</Tautan><Tautan ke={SITUS}>{t('kodeSitus')}</Tautan></p>
         <h3>{t('gambarJudul')}</h3>
         <p>{t('gambarIsi')}</p>
         <h3>{t('privasiJudul')}</h3>
         <p>{t('privasiIsi')}</p>
-        <p className="cd-tautan"><Tautan ke="/privacy">{t('privasiOsiris')}</Tautan></p>
         <h3>{t('petaJudul')}</h3>
         <p className="cd-tautan">{PETA.map(([n, u]) => <Tautan key={n} ke={u}>{n}</Tautan>)}</p>
         <footer>{VERSI.osiris && <a href={`${OSIRIS}/commit/${VERSI.osiris}`} target="_blank" rel="noopener noreferrer">{t('versi', { x: `${VERSI.osiris.slice(0, 7)}${tanggal ? `, ${tanggal}` : ''}` })}</a>}<span className="cd-pintasan">{t('pintasan')}</span></footer>

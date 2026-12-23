@@ -1,11 +1,13 @@
 name: Sinkron OSIRIS
 
-# Tiap jam memeriksa repo OSIRIS. Bila berubah: dirakit dengan tampilan CCTV Dunia, dibangun, dijalankan di kontainer yang sama
+# Berkala memeriksa repo OSIRIS. Bila berubah: dirakit dengan tampilan CCTV Dunia, dibangun, dijalankan di kontainer yang sama
 # seperti di VPS, lalu dibuka di peramban sungguhan. Baru bila semuanya lolos, perubahannya disimpan ke repo ini dan dirilis;
 # VPS mengambil rilis terbaru sendiri. Bila ada yang gagal, situs tetap memakai versi lama dan dibuatkan issue.
 on:
   schedule:
-    - cron: "23 * * * *"
+    # GitHub melewatkan sebagian besar jadwal saat ramai (Des 2026: hanya 2 dari 9 jadwal per jam yang jalan), jadi dirapatkan.
+    # Yang tidak menemukan perubahan selesai dalam 15 detik.
+    - cron: "8,23,38,53 * * * *"
   push:
     paths-ignore: ["**.md"]
   workflow_dispatch:
