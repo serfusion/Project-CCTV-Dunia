@@ -425,8 +425,10 @@ main > .fixed.z-\[400\] .text-white\/40, main > .fixed.z-\[400\] .text-white\/35
   main > [data-hud] > .absolute.left-0.h-full button.w-10, main > [data-hud].absolute.right-2 > .relative > button { width: 30px; height: 30px; }
   main > [data-hud] > .absolute.left-0.h-full { width: 42px; } main > [data-hud] .absolute.left-\[52px\] { left: 42px; }
 }
-@media (max-height: 760px) and (min-width: 768px) {
+@media (max-height: 840px) and (min-width: 768px) {
   main > [data-hud].absolute.bottom-\[75px\] { left: 64px !important; } main > .desktop-only.bottom-8 { left: 540px !important; }
+}
+@media (max-height: 760px) and (min-width: 768px) {
   main > [data-hud].absolute.right-2.top-1\/2 { bottom: calc(var(--cd-bawah) + 12px); }
   /* Tombolnya rapat: angka akan menutupi ikon, jadi cukup titik. */
   main > [data-hud] > .absolute.left-0.h-full button.w-10 > span { top: 3px; right: 3px; min-width: 6px; width: 6px; height: 6px; padding: 0; font-size: 0 !important; }
