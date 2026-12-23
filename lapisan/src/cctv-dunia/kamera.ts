@@ -21,6 +21,12 @@ export const jenisKamera = (k: Kamera): Jenis =>
   isHostedOffPlatform(k) ? (localEmbed(k) ? 'video' : 'tautan')
     : k.stream_url && ['hls', 'mp4', 'mjpeg', 'iframe'].includes((k.stream_type ?? '').toLowerCase()) ? 'video' : 'foto';
 
+/** OSIRIS kadang menambah kota yang sudah ada di daftar kita (Magelang). Siaran yang sama cukup sekali: yang di daftar kita, karena ada gambar kecilnya. */
+export function tanpaKembar<T extends { id: string | number; stream_url?: unknown }>(semua: T[]): T[] {
+  const kita = (k: T) => String(k.id).startsWith('idn-'), siaran = new Set(semua.filter(k => k.stream_url && kita(k)).map(k => k.stream_url));
+  return siaran.size ? semua.filter(k => !siaran.has(k.stream_url) || kita(k)) : semua;
+}
+
 export interface Kota { nama: string; jumlah: number; video: number; lat: number; lng: number; zoom: number }
 export interface Negara { kode: string | null; label: string; jumlah: number; video: number }
 export interface Indeks {

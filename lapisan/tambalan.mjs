@@ -86,6 +86,11 @@ export const TAMBALAN = [
     ganti: "$1  'indonesia': () => import('@/cctv-dunia/indonesia-server').then(m => m.kameraIndonesia()),\n",
   },
 
+  {
+    berkas: 'src/lib/camera-catalog.ts', nama: 'siaran kembar', cari: /^([\s\S]*)return \[\.\.\.merged\.values\(\)\];/,
+    ganti: "import { tanpaKembar } from '@/cctv-dunia/kamera';\n$1return tanpaKembar([...merged.values()]);",
+  },
+
   // ── RECON ──
   // Halaman memasang pintunya (Recon.tsx); panelnya sendiri baru diambil sesudah passwordnya dikirim. Kalau tambalan ini hilang panelnya
   // tampil tanpa pintu, dan semua alatnya hanya dijawab "terkunci" oleh middleware.ts.
