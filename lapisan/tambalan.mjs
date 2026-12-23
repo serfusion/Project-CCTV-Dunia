@@ -9,7 +9,9 @@
 const HALAMAN = 'src/app/page.tsx';
 const PETA = 'src/components/OsirisMap.tsx';
 const PENAMPIL = 'src/components/CameraViewer.tsx';
+const PRATINJAU = 'src/components/CctvPreviews.tsx';
 const RECON = 'src/components/OsintPanel.tsx';
+const DAFTAR_KAMERA = 'src/app/api/cctv/route.ts';
 
 /** Memberi nama (data-cd) pada elemen pertama sesudah satu komentar, supaya gaya.css bisa memegangnya. */
 const namai = (komentar, nama) => ({
@@ -31,6 +33,7 @@ export const TAMBALAN = [
         dinding={cameraWall} buka={openCameras} tutup={closeCamera} takMuat={wallNotice}
         hp={isMobile} tampil={revealed} panelHp={mobilePanel} setPanelHp={setMobilePanel}
         rute={showDirections} setRute={setShowDirections} navigasi={Boolean(navSession)} cariAsli={showDesktopSearch} setCariAsli={setShowDesktopSearch}
+        tambahKamera={k => { dataRef.current = { ...dataRef.current, cameras: mergeCameraCatalog(dataRef.current.cameras ?? [], k) }; setDataVersion(v => v + 1); }}
       />
     </main>
   );
@@ -53,6 +56,11 @@ export const TAMBALAN = [
     ganti: (...a) => (a[0].includes('__osirisMap') ? 'daftarkanPeta(map);' : `${a[1]}${a[2]}${a[1]}daftarkanPeta(map);`),
   },
 
+  // Pratinjau di peta memakai pengaturan kartu (bingkai.ts): mulai dari mutu terendah dan tampil sebelum segmennya selesai diunduh.
+  // Aslinya 5 MB per kamera Yogyakarta, dan empat sekaligus menghabiskan jalur yang juga dipakai kartu di bawahnya.
+  { berkas: PRATINJAU, nama: 'pratinjau peta ringan', cari: 'new Hls({ enableWorker: false, maxBufferLength: 6 })', ganti: 'new Hls({ enableWorker: false, maxBufferLength: 3, maxMaxBufferLength: 6, startLevel: 0, progressive: true, capLevelToPlayerSize: true })' },
+  { berkas: PRATINJAU, nama: 'pratinjau peta di HP', cari: 'const MAX_VIDEO_TILES = 4;', ganti: "const MAX_VIDEO_TILES = typeof window !== 'undefined' && window.innerWidth < 768 ? 2 : 4;" },
+
   // Belasan ribu satelit menutupi kamera di bawahnya. Titiknya dikecilkan; yang bisa diklik tetap seluas aslinya.
   { berkas: 'src/lib/satellite-layer.ts', nama: 'titik satelit halus', cari: /(clamp\(a_size \* 260\.0 \/ max\(clip\.w, 0\.0001\), )2\.5(, 16\.0\);)(?=\s*\/\/ One satellite)/, ganti: (...a) => `${a[1]}1.5${a[2]}` },
 
@@ -61,6 +69,22 @@ export const TAMBALAN = [
   namai('Tactical CRT Overlay', 'crt'), namai('Tactical Crosshairs', 'bidik'), namai('Advanced Tactical Footer', 'kaki'), namai('Animated data stream bar', 'alir'),
   // Segmen diputar sambil diunduh: kamera Yogyakarta mulai dalam 3 detik, bukan 19 (diuji di 20 host, tidak ada macet tambahan).
   { berkas: PENAMPIL, nama: 'siaran bertahap', cari: 'new Hls({ enableWorker: false })', ganti: 'new Hls({ enableWorker: false, progressive: true })' },
+
+  // Siaran yang tidak boleh dibaca JavaScript (tanpa CORS) masih bisa diputar pemutar bawaan peramban. Tanpa ini ratusan kamera
+  // kota di Indonesia hanya menampilkan galat.
+  impor(PENAMPIL, 'impor pemutar', "import { putarAsli, siaranLuar } from '@/cctv-dunia/pemutar';"),
+  {
+    berkas: PENAMPIL, nama: 'pemutar bawaan bila siarannya tanpa CORS', cari: /(hls\.on\(Hls\.Events\.ERROR, \(\w+, (\w+)\) => \{\s*)if \(\2\.fatal\) setError\(true\);/,
+    ganti: '$1if ($2.fatal && !putarAsli(hls, videoRef.current, camera.stream_url, () => setLoading(false), () => setError(true))) setError(true);',
+  },
+  // Kanal YouTube yang melarang pemutaran di situs lain: gambarnya di sini, siarannya lewat tombol ke YouTube.
+  { berkas: PENAMPIL, nama: 'tombol siaran di YouTube', cari: 'const watchLiveUrl = liveFeedAtSource(camera);', ganti: 'const watchLiveUrl = liveFeedAtSource(camera) ?? siaranLuar(camera);' },
+
+  // ── Kamera Indonesia dari portal resminya (indonesia-server.ts). Bila tambalan ini luput, kameranya tetap masuk lewat indonesia.ts. ──
+  {
+    berkas: DAFTAR_KAMERA, nama: 'wilayah Indonesia', cari: /(const RAW_REGION_FETCHERS: Record<string, RegionFetcher> = \{\r?\n)/,
+    ganti: "$1  'indonesia': () => import('@/cctv-dunia/indonesia-server').then(m => m.kameraIndonesia()),\n",
+  },
 
   // ── RECON ──
   // Halaman memasang pintunya (Recon.tsx); panelnya sendiri baru diambil sesudah passwordnya dikirim. Kalau tambalan ini hilang panelnya

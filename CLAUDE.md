@@ -19,14 +19,16 @@ di superfal-dev.com). Komentar, nama fungsi, dan commit di repo ini berbahasa In
   Bagian lain jangan dimatikan atau disembunyikan atas pertimbangan sendiri; pasang, lalu sebutkan risikonya di laporan. Fitur baru
   dari OSIRIS ikut tampil. Selain itu yang dibuang hanya pengiriman IP pengunjung ke server statistik milik OSIRIS.
 - Halaman terbuka pada seluruh bumi, bukan pada tempat pengunjungnya. Foto dan contoh untuk pemilik juga memperlihatkan dunia.
+- **Pencarian, titik macet, dan tempat ramai: Indonesia dulu** (pemilik, 23 Des 2026). Nama daerah apa pun yang diketik harus langsung
+  memperlihatkan kameranya; yang belum punya kamera tetap dibuka, dengan kamera terdekat dan keadaan lalu lintasnya.
 
 ## Mengubah tampilan
 1. Ubah `lapisan/`:
    - `src/cctv-dunia/gaya.css`: bagian A mendandani elemen OSIRIS (lewat kelasnya), bagian B milik komponen kita. Urutan tumpukan dan
      variabel `--cd-*` diterangkan di awal berkas.
-   - `src/cctv-dunia/*.tsx`: `CctvDunia` (induk), `Baki` (deretan kamera), `Pulau` (Dynamic Island), `Jelajah` (cari), `Morf` (kartu
-     mekar jadi penampil), `Gambar`, `BilahHp`, `Tentang`, `Recon` (pintu berpassword yang membesar jadi panelnya). Gerak selalu
-     lewat `gerak.ts`, jangan menulis angka pegas sendiri.
+   - `src/cctv-dunia/*.tsx`: `CctvDunia` (induk), `Baki` (deretan kamera dan pilihannya), `Pulau` (Dynamic Island), `Jelajah` (cari), `Morf`
+     (kartu mekar jadi penampil), `Gambar`, `Macet` (peta Waze), `Udara` (foto udara), `BilahHp`, `Tentang`, `Recon` (pintu
+     berpassword yang membesar jadi panelnya). Gerak selalu lewat `gerak.ts`, jangan menulis angka pegas sendiri.
    - `bahasa.ts` (teks kita, ID/EN), `terjemah.ts` dan `terjemah-recon.ts` (kamus untuk teks milik OSIRIS). `recon.ts` menggulung
      panel RECON kembali ke kotak isiannya; susunan panelnya di `gaya.css`.
    - `tambalan.mjs`: titik sambung ke kode OSIRIS. Tambah seperlunya saja; tiap tambalan adalah tempat sinkron bisa gagal. Yang bisa
@@ -62,6 +64,28 @@ aksen biru `#7aa2ff`. Tiap ketukan harus terasa langsung dijawab.
 - Di VPS password diketik pemilik lewat `deploy/superfal/cctv-dunia/sandi-recon.sh` (repo `serfusion/portofolio`). Di kontainer uji
   (`alat/jalankan.sh`) passwordnya `sandi-uji`.
 
+## Indonesia: kamera kota, titik ramai, cari daerah
+OSIRIS hanya membawa kamera tol, beberapa kota, dan wisata yang disusun orang. Selebihnya milik kita, dari portal resmi dan kanal pemilik
+kameranya sendiri:
+- **Kamera** (`lapisan/pelayan/`): `portal-indonesia.cjs` membaca daftar 53 portal (Dishub, Diskominfo, Polres, dan kanal
+  YouTube); portal baru = satu butir di sana, dan bila daftarnya tanpa koordinat, letaknya di `posisi-indonesia.json`. `indonesia.cjs`
+  memeriksanya di VPS tiap 50 sampai 150 menit dan menulis `.cache/indonesia.json`, yang masuk ke katalog sebagai wilayah
+  `indonesia`. Yang tidak terjangkau dari server dicoba peramban pengunjung (`src/cctv-dunia/indonesia.ts`). Keadaan tiap portal:
+  `/api/cd/indonesia?portal`.
+- Daftar bawaannya `indonesia-awal.json`. Sesudah menambah portal: `node alat/kumpul-indonesia.mjs [kode]`, lalu sekali lagi 20
+  menit kemudian supaya siaran yang membeku ketahuan. Banyak pemda membiarkan rekaman lama tertulis LIVE.
+- **YouTube**: ETag gambar `hqdefault_live.jpg` menghitung gambar yang diambil dari siarannya (naik tiap ±5 menit). Di atas 1e9
+  berarti pemiliknya memasang foto sampul (semua kamera Puncak): kartunya diberi tanda putar karena gambarnya bukan keadaan sekarang.
+  Pemutarnya jangan ditaruh di kartu kecil (aturan YouTube: paling kecil 200×200, satu yang berputar).
+- **Titik macet, alun-alun, mal, wisata, stasiun**: satu baris per titik di `titik.ts`; kameranya dicari sendiri dari yang terdekat
+  (`ramai.ts`).
+- **Cari daerah**: provinsi sampai kecamatan di peramban (`tempat.ts`, `daerah-id.json`), 342 ribu desa, kampung, pantai, dan gunung di
+  server sendiri (`kampung.ts`, `/api/cd/daerah`). Keduanya dari GeoNames lewat `alat/daerah.mjs`. Jalan dan gedung lewat pencarian
+  daring OSIRIS, yang kadang tidak menjawab.
+- **Keadaan macet** tempat mana pun: peta langsung Waze (`Macet.tsx`), dengan jalan pintas ke Google Maps.
+- Izin pemiliknya dihormati: Banyumas melarang siarannya disalin (`tanpaSalin`: hanya diputar), Kabupaten Magelang, Jambi, dan Salatiga
+  hanya boleh ditonton di situsnya (`TAUTAN`). Kunci API dan login yang tercecer di halaman orang jangan dipakai atau disalin.
+
 ## Server pendamping (`lapisan/pelayan/`)
 Kontainer kita di VPS tidak bisa menjangkau layanan lain, jadi yang dibutuhkan situsnya dinyalakan `mulai.cjs` di kontainer yang sama.
 - `pindai.cjs` (127.0.0.1:7700): di balik `/api/scanner` milik RECON. Ditulis sendiri karena server aslinya tidak ada di repo OSIRIS;
@@ -95,7 +119,7 @@ sinkron sementara: Actions > Sinkron OSIRIS > Disable workflow.
 Server yang baru menyala mengumpulkan kamera dari ±150 sumber; sebagian lambat atau menolak alamat pusat data (403). Karena itu tiap
 rilis membawa `katalog.json.gz`: hasil pengumpulan di GitHub Actions, ditambal katalog rilis sebelumnya (`alat/katalog.mjs`; cadangan
 terakhir `alat/katalog-awal.json.br`). VPS memakainya hanya untuk wilayah yang belum ia punya. Uji peramban sengaja berjalan tanpa
-katalog itu, supaya pengumpul yang rusak tetap ketahuan.
+katalog itu, supaya pengumpul yang rusak tetap ketahuan. Wilayah `indonesia` tidak ikut di katalog ini; ia punya daftar bawaan sendiri.
 
 ## Sisi VPS
 Di repo `serfusion/portofolio`, `deploy/superfal/cctv-dunia/` (`pasang.sh`, `pembaruan.sh`, Caddy). Batasan kontainernya harus sama

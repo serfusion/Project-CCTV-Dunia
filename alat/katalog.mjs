@@ -6,7 +6,8 @@
  *
  * Server yang baru menyala harus bertanya ke ±150 sumber; sebagian lambat, dan sebagian menolak alamat pusat data. Letak kamera
  * berubah dalam hitungan minggu, jadi wilayah yang kali ini tidak menjawab diambil dari katalog rilis sebelumnya (atau dari
- * katalog-awal.json.br di folder ini bila rilis sebelumnya belum punya).
+ * katalog-awal.json.br di folder ini bila rilis sebelumnya belum punya). Wilayah "indonesia" tidak ikut: ia punya daftar bawaan
+ * sendiri yang lebih baru (lapisan/pelayan/indonesia-awal.json).
  */
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliDecompressSync, gunzipSync, gzipSync } from 'node:zlib';
@@ -29,7 +30,7 @@ try {
   if (!wilayah.length) throw new Error('daftar wilayah tidak terbaca');
   const baru = buka(segar), dulu = { ...buka(new URL('katalog-awal.json.br', import.meta.url), brotliDecompressSync), ...buka(lama, gunzipSync) }, regions = {};
   let darilama = 0;
-  for (const w of wilayah) { if (baru[w]?.length) regions[w] = baru[w]; else if (dulu[w]?.length) { regions[w] = dulu[w]; darilama++; } }
+  for (const w of wilayah.filter(w => w !== 'indonesia')) { if (baru[w]?.length) regions[w] = baru[w]; else if (dulu[w]?.length) { regions[w] = dulu[w]; darilama++; } }
   const jumlah = Object.values(regions).reduce((n, x) => n + x.length, 0);
   if (jumlah < 10_000) throw new Error(`hanya ${jumlah} kamera`);
   writeFileSync(keluaran, gzipSync(JSON.stringify({ version: 2, builtAt: Date.now(), regions }), { level: 9 }));

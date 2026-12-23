@@ -8,6 +8,12 @@ export interface Kamera {
   id: string; lat: number; lng: number; name: string;
   city?: string; country?: string; source?: string;
   feed_url?: string; stream_url?: string; stream_type?: string; external_url?: string;
+  /** Siaran HLS tanpa izin CORS: hanya pemutar bawaan peramban yang bisa memutarnya (pemutar.ts). */
+  asli?: 1;
+  /** Pemiliknya melarang gambarnya disalin: kartunya tanpa gambar diam, siarannya hanya diputar langsung. */
+  tanpaSalin?: 1;
+  /** Gambar YouTube-nya foto sampul unggahan pemiliknya, bukan keadaan sekarang. */
+  sampul?: 1;
 }
 
 export type Jenis = 'video' | 'foto' | 'tautan';
@@ -222,13 +228,18 @@ export interface Sumber {
   foto?: string;
   /** Gambar diam yang selalu baru di alamat yang sama, jadi perlu diambil ulang. */
   segar?: boolean;
-  video?: { jenis: 'hls' | 'mp4'; url: string };
+  /** Selang pembaruannya (ms), bila bukan yang biasa. */
+  jeda?: number;
+  /** Hanya foto sampul siarannya. */
+  sampul?: boolean;
+  video?: { jenis: 'hls' | 'mp4'; url: string; asli?: boolean };
 }
 export function sumberGambar(k: Kamera): Sumber {
   const yt = idYouTube(k);
-  if (yt) return { foto: `https://i.ytimg.com/vi/${yt}/mqdefault_live.jpg` };
+  // YouTube memperbarui gambar langsungnya tiap ±5 menit.
+  if (yt) return { foto: `https://i.ytimg.com/vi/${yt}/mqdefault_live.jpg`, ...(k.sampul ? { sampul: true } : { segar: true, jeda: 150_000 }) };
   const tipe = (k.stream_type ?? '').toLowerCase();
-  const video = (tipe === 'hls' || tipe === 'mp4') && k.stream_url ? { jenis: tipe, url: k.stream_url } as const : undefined;
+  const video = (tipe === 'hls' || tipe === 'mp4') && k.stream_url ? { jenis: tipe, url: k.stream_url, asli: Boolean(k.asli) } as const : undefined;
   if (k.feed_url) return { foto: k.feed_url, segar: true, video };
   if (tipe === 'mjpeg' && k.stream_url) return { foto: k.stream_url };
   if (tipe === 'jpg' && k.stream_url) return { foto: k.stream_url, segar: true };
@@ -259,23 +270,26 @@ export function siapkanCari(ix: Indeks): string[] {
   return t;
 }
 
-export function cariKamera(ix: Indeks, q: string, n: number, video = false): Kamera[] {
+/** `utama`: negara yang kameranya didahulukan. */
+export function cariKamera(ix: Indeks, q: string, n: number, video = false, utama?: string): Kamera[] {
   const kata = polos(q).split(/\s+/).filter(Boolean);
   if (!kata.length) return [];
-  const teks = siapkanCari(ix);
+  const teks = siapkanCari(ix), milik = new Set(utama ? ix.perNegara.get(utama) : undefined);
   const hasil: { i: number; v: number }[] = [];
   for (let i = 0; i < teks.length; i++) {
     if (video && ix.jenis[i] !== 1) continue;
     const s = teks[i];
     if (!kata.every(k => s.includes(k))) continue;
-    hasil.push({ i, v: (s.startsWith(kata[0]) ? 3 : s.includes(` ${kata[0]}`) ? 1.5 : 0) + (ix.jenis[i] === 1 ? 1 : ix.jenis[i] === 2 ? -1 : 0) - s.length / 200 });
+    hasil.push({ i, v: (s.startsWith(kata[0]) ? 3 : s.includes(` ${kata[0]}`) ? 1.5 : 0) + (ix.jenis[i] === 1 ? 1 : ix.jenis[i] === 2 ? -1 : 0) + (milik.has(i) ? 3 : 0) - s.length / 200 });
   }
   return hasil.sort((a, b) => b.v - a.v).slice(0, n).map(h => ix.semua[h.i]);
 }
 
 export interface HasilKota extends Kota { kunci: string }
+/** Kota luar negeri yang ejaan Indonesianya lain dari yang tertulis di kameranya dan di peta dunia. */
+export const EJAAN: Record<string, string> = { mekah: 'mecca', mekkah: 'mecca', madinah: 'medina', roma: 'rome', wina: 'vienna', praha: 'prague', venesia: 'venice', napoli: 'naples', florensia: 'florence', athena: 'athens', lisboa: 'lisbon', moskow: 'moscow', moskwa: 'moscow', kairo: 'cairo', yerusalem: 'jerusalem', jenewa: 'geneva', kopenhagen: 'copenhagen', warsawa: 'warsaw', brussel: 'brussels', singapura: 'singapore', filadelfia: 'philadelphia' };
 export function cariKota(ix: Indeks, q: string, n: number): HasilKota[] {
-  const p = polos(q).trim();
+  const p = EJAAN[polos(q).trim()] ?? polos(q).trim();
   if (p.length < 2) return [];
   const temu = new Map<string, { kunci: string; nomor: number[] }>();
   for (let i = 0; i < ix.semua.length; i++) {
@@ -286,5 +300,7 @@ export function cariKota(ix: Indeks, q: string, n: number): HasilKota[] {
     if (d) d.nomor.push(i); else temu.set(id, { kunci, nomor: [i] });
   }
   return [...temu].map(([id, { kunci, nomor }]) => ({ kunci, nama: id.slice(kunci.length + 1), video: nomor.filter(i => ix.jenis[i] === 1).length, ...kerumunan(ix, nomor), jumlah: nomor.length }))
-    .sort((a, b) => b.jumlah - a.jumlah).slice(0, n);
+    // "Paris" di Texas punya lebih banyak kamera, tetapi yang dimaksud orang yang di Prancis: kota Amerika Utara memakai nama kota lama.
+    .sort((a, b) => asalNama(b, p) - asalNama(a, p) || b.jumlah - a.jumlah).slice(0, n);
 }
+const asalNama = (k: HasilKota, p: string) => Number(polos(k.nama) === p && k.kunci !== 'US' && k.kunci !== 'CA');

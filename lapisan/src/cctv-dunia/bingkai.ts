@@ -61,6 +61,38 @@ async function kerjakan(url: string, sinyal: AbortSignal): Promise<string> {
   } finally { selesai(); }
 }
 
+/* Siaran tanpa CORS (pemutar.ts): bingkainya boleh dilukis, tetapi peramban melarang isinya dibaca lagi. Yang disimpan kanvasnya. */
+const lukisan = new Map<string, { kanvas: HTMLCanvasElement; pada: number }>();
+export async function lukisBingkai(url: string, sinyal: AbortSignal): Promise<HTMLCanvasElement> {
+  const segar = () => { const a = lukisan.get(url); return a && Date.now() - a.pada < UMUR ? a.kanvas : null; };
+  const ada = segar(); if (ada) return ada;
+  if (Date.now() - (gagal.get(url) ?? 0) < UMUR) throw new Error('baru saja gagal');
+  await giliran();
+  const v = document.createElement('video');
+  try {
+    if (sinyal.aborted) throw dibatalkan();
+    const baru = segar(); if (baru) return baru;
+    v.muted = true; v.playsInline = true;
+    await new Promise<void>((ok, tidak) => {
+      const t = setTimeout(() => tidak(new Error('terlalu lama')), BATAS_WAKTU);
+      sinyal.addEventListener('abort', () => { clearTimeout(t); tidak(dibatalkan()); }, { once: true });
+      const beres = () => { if (v.videoWidth && v.readyState >= 2) { clearTimeout(t); ok(); } };
+      v.addEventListener('loadeddata', beres); v.addEventListener('timeupdate', beres);
+      v.addEventListener('error', () => { clearTimeout(t); tidak(new Error('gagal dimuat')); });
+      v.src = url; v.play().catch(() => {});
+    });
+    const kanvas = document.createElement('canvas');
+    kanvas.width = 416; kanvas.height = Math.round((416 * v.videoHeight) / v.videoWidth);
+    kanvas.getContext('2d')!.drawImage(v, 0, 0, kanvas.width, kanvas.height);
+    lukisan.delete(url); lukisan.set(url, { kanvas, pada: Date.now() });
+    for (const k of lukisan.keys()) { if (lukisan.size <= 60) break; lukisan.delete(k); }
+    return kanvas;
+  } catch (e) {
+    if (!sinyal.aborted) gagal.set(url, Date.now());
+    throw e;
+  } finally { selesai(); v.removeAttribute('src'); v.load(); }
+}
+
 /** Bingkai yang belum terurai tersalin hitam pekat; malam hari pun masih lebih terang dari ini. */
 function hitam(v: HTMLVideoElement): boolean {
   const k = document.createElement('canvas'); k.width = 16; k.height = 9;

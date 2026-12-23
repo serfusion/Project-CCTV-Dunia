@@ -1,5 +1,8 @@
 [
   ".cd-geser.kanan",
+  ".cd-lapis .cd-keping[aria-pressed=\"true\"]",
+  ".cd-lapis .cd-lalin[aria-pressed=\"true\"]",
+  ".cd-lapis .cd-lalin[aria-pressed=\"true\"] svg",
   ".cd-lapis .cd-pilah button[aria-pressed=\"true\"]",
   ".cd-lapis :where(button, a, input, [tabindex])",
   ".cd-recon > .cd-recon-isi > .glass-panel",
@@ -125,5 +128,6 @@
   "main > [style*=\"--wall-w\"].md\\:bottom-6",
   "main > [style*=\"--wall-w\"].md\\:bottom-6 > div",
   "main > [style*=\"--wall-w\"][style*=\"480px\"]",
-  "main a:is([href*=\"ko-fi.com\"], [href*=\"discord.gg\"], [href*=\"x.com/soulsimplifai\"], [href^=\"/docs\"], [href^=\"/privacy\"])"
+  "main a:is([href*=\"ko-fi.com\"], [href*=\"discord.gg\"], [href*=\"x.com/soulsimplifai\"], [href^=\"/docs\"], [href^=\"/privacy\"])",
+  "main:has(.cd-macet) > [data-hud].absolute.bottom-\\[75px\\]"
 ]

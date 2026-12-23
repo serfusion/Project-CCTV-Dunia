@@ -12,15 +12,20 @@ import BilahHp, { PilihBahasa, type PanelHp } from './BilahHp';
 import { useBahasa } from './bahasa';
 import { ambilBingkai } from './bingkai';
 import { KURVA, PEGAS } from './gerak';
+import { useIndonesia } from './indonesia';
 import Jelajah from './Jelajah';
-import { acak, buatIndeks, hitungDalam, idYouTube, judul, pendaratan, pilihanHari, rapikan, sumberGambar, terdekat, type Bingkai, type Dekat, type Kamera, type Tujuan } from './kamera';
+import { acak, buatIndeks, hitungDalam, idYouTube, jarak, judul, pendaratan, pilihanHari, rapikan, sumberGambar, terdekat, type Bingkai, type Dekat, type Kamera, type Tujuan } from './kamera';
+import Macet, { type Lalin } from './Macet';
 import { useMorf, type Kotak } from './Morf';
 import { namaNegara } from './negara';
-import { Sorot, aturRuang, dandani, ketukRamah, lihatDunia, putarBumi, terbang, usePeta, type Ruang } from './peta';
+import { Sorot, aturRuang, dandani, ketukRamah, lihatDunia, lihatIndonesia, pasangTanda, putarBumi, terbang, usePeta, type Ruang } from './peta';
 import Pulau, { type Keadaan } from './Pulau';
+import { ramai, type Butir } from './ramai';
 import { pasangRecon } from './recon';
+import { siapkanTempat } from './tempat';
 import Tentang from './Tentang';
 import { useTerjemahan } from './terjemah';
+import type { Kategori } from './titik';
 
 export { useLapisanCd } from './lapisan';
 
@@ -46,6 +51,8 @@ export interface CctvDuniaProps {
   navigasi: boolean;
   cariAsli: boolean;
   setCariAsli: (b: boolean) => void;
+  /** Menambah kamera ke katalog OSIRIS, supaya ikut tampil di petanya. */
+  tambahKamera: (k: Kamera[]) => void;
 }
 
 /* OSIRIS menebak kota pengunjung lalu terbang ke sana. Di sini yang tampil lebih dulu seluruh dunia, jadi penerbangan itu ditahan;
@@ -53,8 +60,11 @@ export interface CctvDuniaProps {
 let terpasang = false;
 export const cdMendarat = (_rumah: Titik) => terpasang;
 
-/** Di bawah zoom ini yang tampil seluruh bumi, bukan satu tempat. */
-const DUNIA = 4;
+/** Di bawah zoom ini yang tampil seluruh bumi, bukan satu tempat; di bawah yang kedua, satu negara atau pulau besar. */
+const DUNIA = 4, LUAS = 7.5;
+const diIndonesia = (p: Titik) => p.lat > -11.5 && p.lat < 6.5 && p.lng > 94.5 && p.lng < 141.2;
+/** Pengunjung masih melihat tempat yang tadi dituju, jadi namanya tetap dipakai walau petanya digeser sedikit. */
+const masihDi = (t: Tujuan, p: Titik, zoom: number) => Math.abs(zoom - t.zoom) < 1.6 && jarak(t.lat, t.lng, p.lat, p.lng) < Math.min(60, 1.2 * 2 ** (15 - t.zoom));
 const TINGGI = { besar: { buka: 206, tutup: 56 }, pendek: { buka: 158, tutup: 56 }, gepeng: { buka: 158, tutup: 56 }, hp: { buka: 166, tutup: 50 }, rebah: { buka: 98, tutup: 50 } } as const;
 /** Navigasi di HP, dan baris status OSIRIS di komputer (tidak ada di layar yang sangat rendah). */
 const NAV = 62, NAV_REBAH = 46, BARIS_STATUS = 28;
@@ -80,13 +90,14 @@ async function kameraHidup(ix: ReturnType<typeof buatIndeks>): Promise<Kamera | 
   return terakhir;
 }
 
-const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding, buka, tutup, takMuat, hp, tampil, panelHp, setPanelHp, rute, setRute, navigasi, cariAsli, setCariAsli }: CctvDuniaProps) {
+const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding, buka, tutup, takMuat, hp, tampil, panelHp, setPanelHp, rute, setRute, navigasi, cariAsli, setCariAsli, tambahKamera }: CctvDuniaProps) {
   const { t, bahasa } = useBahasa();
   useTerjemahan(bahasa);
   const peta = usePeta();
   const ix = useMemo(() => (kamera?.length ? buatIndeks(kamera) : null), [kamera]);
 
-  const [jelajah, setJelajah] = useState(false);
+  const [jelajah, setJelajah] = useState(false), fokusCari = useRef(false);
+  const aturJelajah = useCallback((b: boolean, fokus = true) => { fokusCari.current = fokus; setJelajah(b); }, []);
   const [tentang, setTentang] = useState(false);
   const [lembar, setLembar] = useState(false);
   const [video, setVideo] = useState(false);
@@ -95,6 +106,9 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
   const [kabar, setKabar] = useState<{ teks: string; awas?: boolean; lama?: number } | null>(null);
   const [tujuan, setTujuan] = useState<Tujuan | null>(null);
   const [mengundi, setMengundi] = useState(false);
+  const [dituju, setDituju] = useState<Tujuan | null>(null);
+  const [kat, setKat] = useState<Kategori | null>(null);
+  const [lalin, setLalin] = useState<{ di: Lalin; dari: Kotak | null } | null>(null);
 
   useEffect(() => { try { if (localStorage.getItem(kunciBaki) === '0') setBakiBuka(false); } catch { /* penyimpanan diblokir */ } }, []);
   const aturBaki = useCallback((b: boolean) => { setBakiBuka(b); try { localStorage.setItem(kunciBaki, b ? '1' : '0'); } catch { /* penyimpanan diblokir */ } }, []);
@@ -151,18 +165,19 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
     const lepas = ketukRamah(peta, (sifat, lng, lat) => bukaRef.current([{ ...(sifat as unknown as Kamera), id: String(sifat.id), lng, lat }]));
     return () => { h.forEach(clearTimeout); lepas(); s.hapus(); sorot.current = null; };
   }, [peta]);
-  const onSorot = useCallback((k: Kamera | null) => { void sorot.current?.ke(k); }, []);
+  const onSorot = useCallback((k: Titik | null) => { void sorot.current?.ke(k); }, []);
 
   /* ── Terbang ── */
-  const terakhirDituju = useRef<Tujuan | null>(null);
   const pergi = useCallback((ke: Tujuan) => {
-    terakhirDituju.current = ke;
+    setDituju(ke);
     setTujuan(ke); setJelajah(false); setLembar(false);
+    // Peta lalu lintas yang sedang terbuka ikut pindah.
+    setLalin(l => (l && jarak(l.di.lat, l.di.lng, ke.lat, ke.lng) > 0.8 ? { ...l, di: ke } : l));
     if (peta) terbang(peta, ke, ruangRef.current);
     else terbangKe({ lat: ke.lat, lng: ke.lng, zoom: ke.zoom, ts: Date.now() });
   }, [peta, terbangKe]);
   const keDunia = useCallback(() => {
-    setTujuan(null); setJelajah(false); setLembar(false);
+    setTujuan(null); setDituju(null); setKat(null); setLalin(null); setJelajah(false); setLembar(false);
     if (peta) lihatDunia(peta, ruangRef.current);
   }, [peta]);
   useEffect(() => { setTujuan(null); }, [pusat]);
@@ -189,31 +204,37 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
   /* ── Tempat dan jumlah di layar ── */
   const [tempat, setTempat] = useState<PlaceName | null | undefined>(undefined);
   const dunia = zoom < DUNIA;
+  const disini = dituju && pusat && masihDi(dituju, pusat, zoom) ? dituju : null;
   useEffect(() => {
-    if (!pusat || dunia) { setTempat(undefined); return; }
+    // Nama tempat yang dituju sudah diketahui: daftar nama tempat OSIRIS (1,4 MB) baru diambil sesudah petanya digeser dari sana.
+    if (!pusat || dunia || disini) { setTempat(undefined); return; }
     let hidup = true;
-    const tanya = () => { placeAt(pusat.lat, pusat.lng).then(p => { if (hidup) setTempat(p); }).catch(() => {}); };
-    // Nama tempat yang baru dituju sudah diketahui: daftar nama tempat (1,4 MB) menunggu sampai gambar kameranya tampil.
-    const m = terakhirDituju.current, disana = m !== null && Math.abs(pusat.lat - m.lat) + Math.abs(pusat.lng - m.lng) < 0.3;
-    terakhirDituju.current = null;
-    if (disana) setTempat({ city: m.nama, label: m.nama }); else tanya();
-    const h = disana ? setTimeout(tanya, 4000) : undefined;
-    return () => { hidup = false; clearTimeout(h); };
-  }, [pusat, dunia]);
+    placeAt(pusat.lat, pusat.lng).then(p => { if (hidup) setTempat(p); }).catch(() => {});
+    return () => { hidup = false; };
+  }, [pusat, dunia, disini]);
+  // Tengah kepulauan Indonesia memang laut.
+  const namaTempat = disini ? disini.nama : tempat === undefined ? '' : tempat === null ? (zoom < LUAS && pusat && diIndonesia(pusat) ? namaNegara('ID', bahasa, 'Indonesia') : t('laut'))
+    : (zoom >= 8.2 ? tempat.city : zoom >= 6.2 ? tempat.state : '') || namaNegara(tempat.countryCode ?? null, bahasa, tempat.country) || tempat.city || t('laut');
   const diLayar = useMemo(() => (ix && pusat?.bounds && !dunia ? hitungDalam(ix, pusat.bounds) : ix?.semua.length ?? 0), [ix, pusat, dunia]);
 
   /* ── Deretan kamera ── */
   // Kamera tanpa gambar minggir dari deretan, lalu dicoba lagi lima menit kemudian.
   const onRusak = useCallback((id: string) => setRusak(r => new Map(r).set(id, Date.now())), []);
-  const { daftar, ragam } = useMemo((): { daftar: Dekat[]; ragam: Ragam } => {
-    if (!ix) return { daftar: [], ragam: 'pilihan' };
-    const batas = Date.now() - 300_000, baik = (d: Dekat[], n: number) => d.filter(x => (rusak.get(x.kamera.id) ?? 0) < batas).slice(0, n);
-    const acuan = tujuan ?? pusat;
-    if (!acuan || (tujuan ? tujuan.zoom : zoom) < DUNIA) return { daftar: baik(pilihanHari(ix, 60), 20), ragam: 'pilihan' };
-    const sekitar = baik(terdekat(ix, acuan.lat, acuan.lng, 90, { bingkai: tujuan ? undefined : pusat?.bounds, video }), 24);
-    if (sekitar.length) return { daftar: sekitar, ragam: 'sekitar' };
-    return { daftar: baik(terdekat(ix, acuan.lat, acuan.lng, 40, { video }), 12), ragam: 'terdekat' };
-  }, [ix, pusat, tujuan, zoom, video, rusak]);
+  const acuan = tujuan ?? pusat, zoomAcuan = tujuan ? tujuan.zoom : zoom, namaAcuan = tujuan ? tujuan.nama : namaTempat, laut = !disini && tempat === null, adaTujuan = tujuan !== null || disini !== null;
+  const { daftar, ragam, jauh } = useMemo((): { daftar: Butir[]; ragam: Ragam; /** Menyebut jarak di kartunya. */ jauh: boolean } => {
+    if (!ix) return { daftar: [], ragam: 'pilihan', jauh: false };
+    const batas = Date.now() - 300_000, buruk = (id: string) => (rusak.get(id) ?? 0) >= batas;
+    const baik = (d: Dekat[], n: number): Butir[] => d.filter(x => !buruk(x.kamera.id)).slice(0, n).map(x => ({ ...x, kunci: String(x.kamera.id) }));
+    if (kat) return { daftar: ramai(ix, kat, { dekat: acuan && zoomAcuan >= LUAS ? acuan : null, buruk }), ragam: 'ramai', jauh: true };
+    if (!acuan || zoomAcuan < DUNIA) return { daftar: baik(pilihanHari(ix, 60), 20), ragam: 'pilihan', jauh: false };
+    const disana: Butir[] = [], sekitar = baik(terdekat(ix, acuan.lat, acuan.lng, 90, { bingkai: tujuan ? undefined : pusat?.bounds, video }), 24);
+    // Tidak ada kamera di tempat yang dilihat: kartu pertamanya tempat itu sendiri, membuka keadaan lalu lintasnya.
+    if (zoomAcuan >= 9 && namaAcuan && !laut && (sekitar[0]?.km ?? 99) > Math.max(2, 1.2 * 2 ** (15 - zoomAcuan))) disana.push({ kunci: 'tempat', kamera: null, km: 0, titik: { nama: namaAcuan, kota: '', lat: acuan.lat, lng: acuan.lng, zoom: zoomAcuan } });
+    if (sekitar.length >= 6 || (sekitar.length && zoomAcuan < LUAS)) return { daftar: [...disana, ...sekitar], ragam: 'sekitar', jauh: adaTujuan };
+    // Sedikit atau tidak ada kamera di layar: dilanjutkan dengan yang terdekat di luarnya.
+    const ada = new Set(sekitar.map(b => b.kunci)), luar = baik(terdekat(ix, acuan.lat, acuan.lng, 40, { video }), 16).filter(b => !ada.has(b.kunci) && (!sekitar.length || b.km < 60));
+    return { daftar: [...disana, ...sekitar, ...luar].slice(0, 13), ragam: sekitar.length ? 'sekitar' : 'terdekat', jauh: true };
+  }, [ix, pusat, tujuan, adaTujuan, acuan, zoomAcuan, namaAcuan, laut, video, rusak, kat]);
 
   /* ── Membuka kamera ── */
   const ids = useMemo(() => dinding.map(d => String(d.id)), [dinding]);
@@ -237,16 +258,62 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
     buka([{ ...k, type: 'cctv' } as Kamera]);
   }, [ids, tutup, buka, berangkat]);
   const ragamRef = useRef(ragam); ragamRef.current = ragam;
-  const onBuka = useCallback((k: Kamera, el: HTMLElement) => {
-    const jauh = ragamRef.current !== 'sekitar' && !ids.includes(String(k.id));
+
+  /* ── Lalu lintas: tombolnya di kepala deretan, dan kartu titik yang belum punya kamera. ── */
+  const bukaLalin = useCallback((di: Lalin, el: Element | null) => {
+    const r = el?.getBoundingClientRect();
+    setLalin({ di, dari: r && r.width > 4 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null });
+  }, []);
+  const tutupLalin = useCallback(() => setLalin(null), []);
+  const disiniRef = useRef<Lalin | null>(null);
+  disiniRef.current = acuan && zoomAcuan >= 8 ? { nama: namaAcuan, lat: acuan.lat, lng: acuan.lng, zoom: zoomAcuan } : null;
+  const onLalin = useCallback((el: HTMLElement) => { if (lalin) setLalin(null); else if (disiniRef.current) bukaLalin(disiniRef.current, el); }, [lalin, bukaLalin]);
+
+  const onBuka = useCallback(({ kamera: k, titik: t }: Butir, el: HTMLElement) => {
+    if (!k) {
+      if (!t) return;
+      bukaLalin(t, el.querySelector('.cd-gambar'));
+      if (ragamRef.current === 'ramai') pergi({ lat: t.lat, lng: t.lng, zoom: t.zoom, nama: t.nama });
+      return;
+    }
+    const sudah = ids.includes(String(k.id));
     bukaKamera(k, el, false);
-    if (jauh) pergi({ lat: k.lat, lng: k.lng, zoom: 11, nama: rapikan(k.city || '') || judul(k) });
-  }, [bukaKamera, pergi, ids]);
-  const onTambah = useCallback((k: Kamera, el: HTMLElement) => bukaKamera(k, el, true), [bukaKamera]);
+    if (sudah) return;
+    if (t) pergi({ lat: t.lat, lng: t.lng, zoom: t.zoom, nama: t.nama });
+    else if (ragamRef.current !== 'sekitar') pergi({ lat: k.lat, lng: k.lng, zoom: ragamRef.current === 'pilihan' ? 11 : 14, nama: ragamRef.current === 'pilihan' ? rapikan(k.city || '') || judul(k) : judul(k) });
+  }, [bukaKamera, bukaLalin, pergi, ids]);
+  const onTambah = useCallback(({ kamera: k }: Butir, el: HTMLElement) => { if (k) bukaKamera(k, el, true); }, [bukaKamera]);
   const keKamera = useCallback((k: Kamera) => {
-    pergi({ lat: k.lat, lng: k.lng, zoom: 13, nama: rapikan(k.city || '') || judul(k) });
+    setKat(null);
+    pergi({ lat: k.lat, lng: k.lng, zoom: 13.5, nama: rapikan(k.city || '') || judul(k) });
     if (!ids.includes(String(k.id))) bukaKamera(k, null, false);
   }, [pergi, bukaKamera, ids]);
+  /** Dari pencarian: yang dicari satu tempat, bukan lagi satu jenis tempat. */
+  const keTempat = useCallback((ke: Tujuan) => { setKat(null); pergi(ke); }, [pergi]);
+
+  /* ── Tempat ramai di Indonesia: pilihannya di kepala deretan dan di Jelajah, titiknya di peta. ── */
+  const lihatIndo = !!acuan && zoomAcuan >= DUNIA && diIndonesia(acuan);
+  const lihatIndoRef = useRef(lihatIndo); lihatIndoRef.current = lihatIndo;
+  const pilihKat = useCallback((k: Kategori | null) => {
+    setKat(k); setJelajah(false); setPanelHp(null); aturBaki(true);
+    if (k && !lihatIndoRef.current && peta) { setTujuan(null); setDituju(null); lihatIndonesia(peta, ruangRef.current); }
+  }, [peta, setPanelHp, aturBaki]);
+  useIndonesia(ix, kat !== null || lihatIndo || (jelajah && bahasa === 'id'), tambahKamera);
+  // Daftar daerah untuk pencarian diambil saat peramban senggang, supaya ketikan pertama sudah punya hasil.
+  useEffect(() => {
+    if (!ix || bahasa !== 'id') return;
+    const h = setTimeout(() => { siapkanTempat().catch(() => {}); }, 4000);
+    return () => clearTimeout(h);
+  }, [ix === null, bahasa]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tanda = useMemo(() => (ix && kat ? ramai(ix, kat, { dekat: null, buruk: () => false, semua: true }) : []), [ix, kat]);
+  const onBukaRef = useRef(onBuka); onBukaRef.current = onBuka;
+  useEffect(() => {
+    if (!peta || !tanda.length) return;
+    return pasangTanda(peta, tanda.map(b => ({ kunci: b.kunci, nama: b.titik!.nama, lat: b.titik!.lat, lng: b.titik!.lng, kamera: b.kamera !== null })), kunci => {
+      const b = tanda.find(x => x.kunci === kunci), el = document.querySelector<HTMLElement>(`[data-butir="${CSS.escape(kunci)}"]`);
+      if (b) onBukaRef.current(b, el ?? document.createElement('i'));
+    });
+  }, [peta, tanda]);
 
   const onAcak = useCallback(async () => {
     if (!ix || mengundi) return;
@@ -280,18 +347,18 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
   }, [ix, tampil, keKamera]);
 
   /* ── Pencarian: satu pintu. Tombol dan pintasan pencarian OSIRIS membuka Jelajah. ── */
-  useEffect(() => { if (cariAsli) { setCariAsli(false); setJelajah(true); } }, [cariAsli, setCariAsli]);
+  useEffect(() => { if (cariAsli) { setCariAsli(false); aturJelajah(true); } }, [cariAsli, setCariAsli, aturJelajah]);
   useEffect(() => {
     const tekan = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (['INPUT', 'TEXTAREA'].includes(el?.tagName ?? '') || el?.isContentEditable) return;
-      if (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); setJelajah(true); }
+      if (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); aturJelajah(true); }
       // "R" milik OSIRIS terbang ke zoom yang tetap; di sini ke zoom yang pas dengan layarnya.
       else if (e.key === 'r' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.defaultPrevented) setTimeout(keDunia, 60);
     };
     window.addEventListener('keydown', tekan);
     return () => window.removeEventListener('keydown', tekan);
-  }, [keDunia]);
+  }, [keDunia, aturJelajah]);
   // Esc menutup kamera yang terakhir dibuka. Dari layar penuh, OSIRIS lebih dulu mengembalikannya ke samping peta.
   const esc = useRef(() => {});
   esc.current = () => { const id = ids.at(-1); if (id) tutup(id); };
@@ -308,13 +375,11 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
   const tutupTentang = useCallback(() => setTentang(false), []);
   const tutupJelajah = useCallback(() => setJelajah(false), []);
 
-  const namaTempat = tempat === undefined ? '' : tempat === null ? t('laut')
-    : (zoom >= 8.2 ? tempat.city : zoom >= 6.2 ? tempat.state : '') || namaNegara(tempat.countryCode ?? null, bahasa, tempat.country) || tempat.city || t('laut');
   const keadaan: Keadaan = !tampil ? { jenis: 'merek' }
     : kabar ? { jenis: 'kabar', ...kabar }
       : !ix || mengundi ? { jenis: 'memuat' }
         : tujuan ? { jenis: 'menuju', nama: tujuan.nama }
-          : dunia || !namaTempat ? { jenis: 'dunia', n: ix.semua.length, negara: ix.jumlahNegara }
+          : dunia || !namaTempat ? { jenis: 'dunia', n: ix.semua.length }
             : { jenis: 'tempat', nama: namaTempat, n: diLayar };
 
   const sembunyiPulau = hp && (rute || navigasi);
@@ -350,14 +415,18 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
           )}
         </motion.div>
 
-        <Pulau keadaan={keadaan} intro={!tampil} sembunyi={sembunyiPulau} terbuka={jelajah} setTerbuka={setJelajah}
-          panel={<Jelajah ix={ix} pusat={pusat} hp={hp} onPergi={pergi} onKamera={keKamera} onDunia={keDunia} onDekat={onDekat} onAcak={() => void onAcak()} onTutup={tutupJelajah} />} />
+        <Pulau keadaan={keadaan} intro={!tampil} sembunyi={sembunyiPulau} terbuka={jelajah} setTerbuka={aturJelajah}
+          panel={<Jelajah ix={ix} pusat={pusat} dekat={dunia ? null : pusat} fokus={!hp || fokusCari.current} onPergi={keTempat} onKat={pilihKat} onKamera={keKamera} onDunia={keDunia} onDekat={onDekat} onAcak={() => void onAcak()} onTutup={tutupJelajah} />} />
 
         <motion.div className="cd-bawah" initial={false} animate={tampil && !lipat ? { opacity: 1, y: 0 } : { opacity: 0, y: 60 }} transition={tampil && !lipat ? { ...PEGAS.expand, delay: 0.1 } : { duration: 0.18, ease: KURVA.in }} data-lipat={lipat || undefined}>
-          <Baki daftar={daftar} ragam={ragam} memuat={!ix} hp={hp} buka={bakiBuka} setBuka={aturBaki} video={video} setVideo={setVideo} terbuka={terbuka} jumlah={dunia ? 0 : diLayar} onBuka={onBuka} onTambah={onTambah} onRusak={onRusak} onSorot={onSorot} />
+          <Baki daftar={daftar} ragam={ragam} jarak={jauh} memuat={!ix} hp={hp} buka={bakiBuka} setBuka={aturBaki} video={video} setVideo={setVideo}
+            kat={kat} setKat={pilihKat} tawarkan={kat !== null || (ix !== null && zoomAcuan < DUNIA) || lihatIndo} onLalin={disiniRef.current ? onLalin : null} lalin={lalin !== null}
+            terbuka={terbuka} jumlah={dunia ? 0 : diLayar} onBuka={onBuka} onTambah={onTambah} onRusak={onRusak} onSorot={onSorot} />
         </motion.div>
 
-        <p className="cd-kredit">{satelit
+        <AnimatePresence>{lalin && <Macet key="lalin" di={lalin.di} dari={lalin.dari} onTutup={tutupLalin} />}</AnimatePresence>
+
+        <p className="cd-kredit">{satelit || daftar.some(b => !b.kamera)
           ? <a href="https://www.esri.com" target="_blank" rel="noopener noreferrer">© Esri, Maxar, Earthstar Geographics</a>
           : <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a></>}</p>
 
@@ -366,7 +435,7 @@ const Isi = memo(function Isi({ kamera, pusat, zoom, satelit, terbangKe, dinding
             onTentang={() => setTentang(true)} onPanel={p => { setJelajah(false); setPanelHp(p); }}
             onTombol={id => {
               if (id === 'acak') { setPanelHp(null); void onAcak(); return; }
-              if (id === 'jelajah') { setPanelHp(null); setJelajah(!jelajah); return; }
+              if (id === 'jelajah') { setPanelHp(null); aturJelajah(!jelajah, false); return; }
               setJelajah(false);
               if (id === 'lapisan') setPanelHp(panelHp === 'layers' ? null : 'layers');
               else { setPanelHp(null); setRute(!rute); }

@@ -19,6 +19,10 @@ password). Tampilannya dibuat ulang supaya halus dan mudah dipakai, dan mesinnya
 
 - **Dunia dulu.** Halaman terbuka pada seluruh bumi yang berputar pelan, dengan pilihan kamera dari berbagai negara yang berganti
   tiap hari. Tombol bola dunia (atau `R`) kembali ke sana dari mana saja.
+- **Cari daerah, langsung lihat kameranya.** Ketik nama daerah apa pun di Indonesia, sampai desa dan kampung (salah satu huruf pun tidak
+  apa-apa), dan kamera terdekatnya langsung muncul. Tersedia juga pilihan titik macet, alun-alun, mal dan pasar, wisata, dan stasiun:
+  Simpang Gadog, Puncak, Malioboro, Simpang Lima, dan 240 lainnya. Kameranya dari puluhan portal resmi pemerintah daerah dan kanal
+  YouTube pemiliknya; tempat yang belum punya kamera dibuka dengan peta lalu lintas Waze.
 - **Kamera di depan.** Begitu peta didekati, deretan di bawah berisi kamera terdekat dari tengah layar; yang disorot memutar
   siarannya.
 - **Satu gerak yang menyambung.** Kartu mekar menjadi penampil dan kembali ke tempatnya, status dan pencarian ada di satu Dynamic
@@ -40,7 +44,7 @@ password). Tampilannya dibuat ulang supaya halus dan mudah dipakai, dan mesinnya
 |---|---|
 | `osiris/` | salinan persis repo OSIRIS. **Tidak pernah diedit**, selalu ditimpa saat sinkron |
 | `lapisan/` | tampilan kita: komponen di `src/cctv-dunia/`, berkas pengganti di `ganti/`, dan `tambalan.mjs` (titik sambung ke kode OSIRIS) |
-| `lapisan/pelayan/` | server kecil yang berjalan bersama situsnya: pemindai RECON dan salinan daftar kamera untuk semua pengunjung |
+| `lapisan/pelayan/` | server kecil yang berjalan bersama situsnya: pemindai RECON, pemeriksa kamera kota di Indonesia, dan salinan daftar kamera untuk semua pengunjung |
 | `alat/` | perakit, penyinkron, pengemas, dan pengujinya |
 | `.github/workflows/sinkron.yml` | sinkron otomatis, beberapa kali sehari |
 | `sinkron.json` | versi OSIRIS yang sedang dipakai |

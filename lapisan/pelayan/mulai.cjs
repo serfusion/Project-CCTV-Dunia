@@ -1,7 +1,7 @@
 'use strict';
 /**
- * mulai.cjs: menyalakan CCTV Dunia (server.js) bersama pendampingnya, keduanya di proses ini: server pindai untuk panel RECON
- * (pindai.cjs) dan salinan daftar kamera untuk semua pengunjung (bersama.cjs).
+ * mulai.cjs: menyalakan CCTV Dunia (server.js) bersama pendampingnya, semuanya di proses ini: server pindai untuk panel RECON
+ * (pindai.cjs), salinan daftar kamera untuk semua pengunjung (bersama.cjs), dan pemeriksa kamera Indonesia (indonesia.cjs).
  *
  * Pendamping yang terganggu tidak ikut mematikan situs. Bila server.js berhenti, kontainernya ikut berhenti dan dinyalakan ulang
  * Docker. Server pindai lain bisa ditunjuk lewat SCANNER_URL + SCANNER_KEY.
@@ -20,6 +20,9 @@ if (!env.SCANNER_URL) {
   env.SCANNER_KEY = randomBytes(24).toString('hex');
   require('./pindai.cjs').nyalakan({ port: 7700, kunci: env.SCANNER_KEY });
 }
+
+// Daftar kamera Indonesia ditulis lebih dulu, supaya sudah ada saat situsnya menyala.
+require('./indonesia.cjs').nyalakan().catch(g => console.error('[mulai] indonesia:', g?.message || g));
 
 /* ── Situs ── */
 let situs = null;

@@ -21,7 +21,7 @@ rm -rf "$ISI/cctv-dunia/.next/"{cache,static}
 cp -a "$APP/.next/static" "$ISI/cctv-dunia/.next/static"
 cp -a "$APP/public" "$ISI/cctv-dunia/public"
 cp "$AKAR/osiris/LICENSE" "$ISI/cctv-dunia/LICENSE-OSIRIS"
-cp "$AKAR"/lapisan/pelayan/*.cjs "$ISI/cctv-dunia/"
+cp "$AKAR"/lapisan/pelayan/*.{cjs,json,gz} "$ISI/cctv-dunia/"
 # Folder yang ditulis aplikasi; di VPS keduanya dipasangi volume, sisanya hanya-baca.
 mkdir -p "$ISI/cctv-dunia/.cache" "$ISI/cctv-dunia/.next/cache"
 printf '%s\n' "$ID" > "$ISI/cctv-dunia/VERSI"

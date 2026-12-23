@@ -29,7 +29,7 @@ docker run -d --name "$NAMA" ${UJI_DOCKER_ARGS:-} -p "127.0.0.1:$PORT:3000" \
   --read-only --tmpfs /tmp:size=64m --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges \
   --memory 1280m --memory-swap 1280m --pids-limit 256 \
   -v "$RUANG/cctv-dunia:/app:ro" -v "$RUANG/simpan:/app/.cache" -v "$RUANG/cache:/app/.next/cache" \
-  -e NODE_ENV=production -e HOSTNAME=0.0.0.0 -e PORT=3000 -e UV_THREADPOOL_SIZE=64 -e NEXT_TELEMETRY_DISABLED=1 -e CD_HEAP=700 -e CCTV_RECON_SANDI="$SANDI" \
+  -e NODE_ENV=production -e HOSTNAME=0.0.0.0 -e PORT=3000 -e UV_THREADPOOL_SIZE=64 -e NEXT_TELEMETRY_DISABLED=1 -e CD_HEAP=700 -e CD_INDONESIA_TUNDA=1800 -e CCTV_RECON_SANDI="$SANDI" \
   -w /app "$ADA" node --max-old-space-size=160 mulai.cjs >/dev/null
 for _ in $(seq 1 60); do
   curl -fsS --noproxy '*' --max-time 3 "http://127.0.0.1:$PORT/api/health" 2>/dev/null | grep -q '"serving"' && { echo "Berjalan di http://127.0.0.1:$PORT"; exit 0; }

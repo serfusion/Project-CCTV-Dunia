@@ -1,7 +1,6 @@
 /** Sambungan ke peta MapLibre milik OSIRIS: warna kamera, terbang yang halus, penanda sorot, dan ketukan yang ramah jari. */
 import { useSyncExternalStore } from 'react';
 import type { Map as Peta, Marker, ExpressionSpecification } from 'maplibre-gl';
-import type { Kamera } from './kamera';
 
 type JendelaPeta = Window & { __osirisMap?: Peta };
 const PERISTIWA = 'cd:peta';
@@ -77,6 +76,12 @@ export function lihatDunia(peta: Peta, ruang: Ruang, langsung = false) {
   terbang(peta, { lat, lng: peta.getCenter().lng, zoom, bearing: 0, pitch: Math.min(20, peta.getPitch()) }, ruang);
 }
 
+/** Seluruh Indonesia di layar lebar; di layar sempit Jawa dan Bali, tempat hampir semua titik ramainya. */
+export function lihatIndonesia(peta: Peta, ruang: Ruang) {
+  const lebar = window.innerWidth - ruang.left - ruang.right, zoom = (derajat: number) => Math.log2((lebar * 360) / (512 * derajat));
+  terbang(peta, zoom(47) > 4.12 ? { lat: -2.6, lng: 118, zoom: Math.min(5.2, zoom(47)) } : { lat: -7.2, lng: 110.3, zoom: zoom(10.8) }, ruang);
+}
+
 /** Jarak yang sudah ditempuh pada waktu t (0–1): mulai pelan, laju tetap, lalu berhenti pelan. */
 const putaran = (t: number, naik = 0.08, turun = 0.16) => {
   const v = 1 / (1 - (naik + turun) / 2);
@@ -124,7 +129,7 @@ export class Sorot {
   private el: HTMLDivElement | null = null;
   private urut = 0;
   constructor(private peta: Peta) {}
-  async ke(k: Kamera | null) {
+  async ke(k: { lat: number; lng: number } | null) {
     const saya = ++this.urut;
     if (!k) { this.el?.classList.remove('nyala'); return; }
     if (!this.penanda) {
@@ -162,4 +167,51 @@ export function ketukRamah(peta: Peta, buka: (sifat: Record<string, unknown>, ln
   };
   peta.on('click', klik as never);
   return () => { peta.off('click', klik as never); };
+}
+
+/** Titik ramai di peta selama pilihannya aktif: cincin untuk yang punya kamera, lingkaran kosong untuk yang belum. */
+export interface Tanda { kunci: string; nama: string; lat: number; lng: number; kamera: boolean }
+const TANDA = 'cd-tanda';
+export function pasangTanda(peta: Peta, daftar: Tanda[], ketuk: (kunci: string) => void): () => void {
+  const copot = () => { try { for (const l of [`${TANDA}-nama`, TANDA]) if (peta.getLayer(l)) peta.removeLayer(l); if (peta.getSource(TANDA)) peta.removeSource(TANDA); } catch { /* petanya sudah dibuang */ } };
+  copot();
+  try {
+    peta.addSource(TANDA, { type: 'geojson', data: { type: 'FeatureCollection', features: daftar.map((d, urut) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [d.lng, d.lat] }, properties: { ...d, urut } })) } });
+    peta.addLayer({
+      id: TANDA, type: 'circle', source: TANDA,
+      paint: {
+        'circle-color': ['case', ['get', 'kamera'], '#ffffff', '#0b0b0e'], 'circle-stroke-color': ['case', ['get', 'kamera'], WARNA.foto, '#ffffff'],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3.2, 8, 5, 13, 7], 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 4, 1.6, 8, 2.4, 13, 3],
+      },
+    });
+    peta.addLayer({
+      id: `${TANDA}-nama`, type: 'symbol', source: TANDA,
+      layout: { 'text-field': ['get', 'nama'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 10.5, 9, 12.5], 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-max-width': 9, 'symbol-sort-key': ['get', 'urut'], 'text-padding': 3 },
+      paint: { 'text-color': '#ffffff', 'text-halo-color': '#0b0b0e', 'text-halo-width': 1.6 },
+    });
+  } catch { copot(); return () => {}; }
+
+  // Dilihat sebelum MapLibre: di dekat titik ini hampir selalu ada titik kamera, dan yang dituju jarinya nama yang tertulis.
+  const wadah = peta.getContainer();
+  let turun: [number, number] | null = null;
+  const dekat = (e: MouseEvent, r: number) => {
+    const k = wadah.getBoundingClientRect(), x = e.clientX - k.left, y = e.clientY - k.top;
+    if (!peta.getLayer(TANDA)) return null;
+    // Dari dekat titik kameranya sudah terpisah, jadi yang tepat di bawah jari yang dibuka.
+    if (peta.getZoom() > 13 && peta.getLayer('cctv-dots') && peta.queryRenderedFeatures([x, y], { layers: ['cctv-dots'] }).length) return null;
+    return peta.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers: [TANDA, `${TANDA}-nama`] })[0]?.properties.kunci as string | undefined;
+  };
+  const tekan = (e: PointerEvent) => { turun = [e.clientX, e.clientY]; };
+  const klik = (e: MouseEvent) => {
+    if (!(e.target instanceof HTMLCanvasElement) || !turun || Math.hypot(e.clientX - turun[0], e.clientY - turun[1]) > 6) return;
+    const kunci = dekat(e, window.matchMedia('(pointer: coarse)').matches ? 14 : 6);
+    if (kunci) { e.stopPropagation(); ketuk(kunci); }
+  };
+  const masuk = () => { peta.getCanvas().style.cursor = 'pointer'; }, keluar = () => { peta.getCanvas().style.cursor = ''; };
+  wadah.addEventListener('pointerdown', tekan, true); wadah.addEventListener('click', klik, true);
+  peta.on('mouseenter', TANDA, masuk); peta.on('mouseleave', TANDA, keluar);
+  return () => {
+    wadah.removeEventListener('pointerdown', tekan, true); wadah.removeEventListener('click', klik, true);
+    peta.off('mouseenter', TANDA, masuk); peta.off('mouseleave', TANDA, keluar); keluar(); copot();
+  };
 }

@@ -11,7 +11,7 @@ const OSIRIS = 'https://github.com/simplifaisoul/osiris';
 const SITUS = 'https://github.com/serfusion/Project-CCTV-Dunia';
 const PETA = [
   ['OpenStreetMap', 'https://www.openstreetmap.org/copyright'], ['OpenFreeMap', 'https://openfreemap.org'], ['OpenMapTiles', 'https://openmaptiles.org'],
-  ['Esri World Imagery', 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9'], ['GeoNames (CC BY 4.0)', 'https://www.geonames.org'], ['Wikipedia', 'https://www.wikipedia.org'], ['Wikidata', 'https://www.wikidata.org'],
+  ['Esri World Imagery', 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9'], ['GeoNames (CC BY 4.0)', 'https://www.geonames.org'], ['Wikipedia', 'https://www.wikipedia.org'], ['Wikidata', 'https://www.wikidata.org'], ['Waze', 'https://www.waze.com/id/live-map'],
 ] as const;
 const Tautan = ({ ke, children }: { ke: string; children: string }) => <a href={ke} target="_blank" rel="noopener noreferrer">{children}<ArrowUpRight aria-hidden /></a>;
 
@@ -45,6 +45,8 @@ export default function Tentang({ jumlah, negara, onTutup }: { jumlah: number; n
         <p className="cd-tautan"><Tautan ke={OSIRIS}>{t('lihatKode')}</Tautan><Tautan ke={SITUS}>{t('kodeSitus')}</Tautan></p>
         <h3>{t('gambarJudul')}</h3>
         <p>{t('gambarIsi')}</p>
+        <h3>{t('indonesiaJudul')}</h3>
+        <p>{t('indonesiaIsi')}</p>
         <h3>{t('privasiJudul')}</h3>
         <p>{t('privasiIsi')}</p>
         <h3>{t('petaJudul')}</h3>

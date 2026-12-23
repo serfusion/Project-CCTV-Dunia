@@ -64,6 +64,12 @@ const terpasang = [];
 for (const j of ['/docs', '/privacy', '/api/mcp', '/api/sdk/stream', '/api/entity/expand?type=country&id=Indonesia', '/api/ai/briefing']) if ((await tanya(j)).kode !== 404) terpasang.push(j);
 cek('dokumentasi dan API pengembang tidak dipasang', !terpasang.length, terpasang.join(', '));
 
+// Kamera kota di Indonesia (lapisan/pelayan/indonesia.cjs), dan pencari desa sampai kampung di server sendiri (kampung.ts).
+const indonesia = await ambil('/api/cd/indonesia').then(r => r.json()).catch(() => null);
+cek('Indonesia: kamera kota dan tempat wisata', (indonesia?.kamera?.length ?? 0) >= 400, `${indonesia?.kamera?.length ?? 0} kamera`);
+const cari = q => ambil(`/api/cd/daerah?q=${encodeURIComponent(q)}`).then(r => r.json()).then(j => j.hasil ?? [], () => []);
+for (const [q, daerah] of [['seturan', 'Sleman'], ['sawojajar malang', 'Malang'], ['tebet barat', 'Jakarta Selatan']]) { const [h] = await cari(q); cek(`Indonesia: kampung "${q}"`, h?.persis === true && h.bawah.includes(daerah), h ? `${h.nama}, ${h.bawah}` : 'tidak ketemu'); }
+
 /* ── Peramban ── */
 const b = await chromium.launch({ channel: process.env.PERAMBAN || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 async function buka(nama, konteks) {
@@ -147,6 +153,24 @@ async function recon(p, nama, pemilih) {
 }
 const zoom = p => p.evaluate(() => window.__osirisMap?.getZoom?.() ?? 99);
 
+/** Mencari daerah di Indonesia: diketik lalu Enter, kameranya langsung di deretan; pilihan titik macet; keadaan lalu lintasnya. */
+async function daerah(p, nama, buka) {
+  const kartu = () => p.locator('.cd-kartu[data-kartu]').count();
+  for (const [q, tujuan] of [['gafog', 'Simpang Gadog'], ['seturan', 'Seturan']]) {
+    await buka(); await p.locator('.cd-pulau[data-terbuka] input').fill(q); await p.keyboard.press('Enter');
+    const sampai = await tunggu(p, n => !document.querySelector('.cd-pulau[data-terbuka]') && [...document.querySelectorAll('.cd-pil')].some(e => e.textContent.includes(n)) && window.__osirisMap?.getZoom() > 11, tujuan, 30_000);
+    await p.waitForTimeout(700); cek(`${nama}: "${q}" langsung ke ${tujuan}`, sampai && await kartu() >= 2, `${await kartu()} kamera di deretan`);
+  }
+  await p.locator('.cd-lalin').first().click();
+  cek(`${nama}: keadaan lalu lintas terbuka`, await p.locator('.cd-macet iframe').waitFor({ state: 'attached', timeout: 10_000 }).then(() => true, () => false));
+  await p.waitForTimeout(500); await potret(p, `${nama.toLowerCase()}-lalu-lintas`);
+  await p.keyboard.press('Escape');
+  cek(`${nama}: lalu lintas tertutup dengan Esc`, await tunggu(p, () => !document.querySelector('.cd-macet'), null, 8000));
+  await p.locator('.cd-keping', { hasText: 'Titik macet' }).first().click();
+  cek(`${nama}: pilihan titik macet`, await tunggu(p, () => document.querySelectorAll('.cd-kartu[data-kartu]').length >= 4 && !!document.querySelector('.cd-keping[aria-pressed="true"]:not(.cd-lalin)')?.textContent.includes('Titik macet'), null, 15_000), `${await kartu()} titik`);
+  await p.waitForTimeout(900); await potret(p, `${nama.toLowerCase()}-titik-macet`);
+}
+
 async function desktop() {
   const { p, tutup, daftar } = await buka('Komputer', { viewport: { width: 1440, height: 900 } });
   try {
@@ -173,6 +197,7 @@ async function desktop() {
     cek('Komputer: pencarian menemukan Yogyakarta', await tunggu(p, () => /yogyakarta/i.test(document.querySelector('.cd-pulau[data-terbuka]')?.textContent ?? ''), null, 15_000));
     await p.waitForTimeout(600); await potret(p, 'jelajah');
     await p.keyboard.press('Escape');
+    await daerah(p, 'Komputer', () => p.keyboard.press('/'));
 
     await p.locator('main > [data-hud].absolute.right-2 button').first().click();
     await recon(p, 'Komputer', 'main > [data-hud].absolute.right-2 .glass-panel');
@@ -202,6 +227,8 @@ async function hp() {
     await p.waitForTimeout(1500); await potret(p, 'hp-kamera');
     await p.keyboard.press('Escape');
     await tunggu(p, () => !document.querySelector("main > [style*='--wall-w']"), null, 10_000);
+
+    await daerah(p, 'HP', () => p.locator('.cd-nav button').first().tap());
 
     await p.locator('.cd-nav button').last().tap(); await p.locator('.cd-lembar').waitFor(); await promosi(p, 'HP');
     await p.locator('.cd-lembar button', { hasText: /recon/i }).tap();

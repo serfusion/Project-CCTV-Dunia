@@ -16,9 +16,12 @@ function tahanGambar(id: string, gambar: string | null) {
 }
 const kartu = (id: string) => document.querySelector<HTMLElement>(`[data-kartu="${CSS.escape(id)}"] .cd-gambar`);
 const gambarDi = (el: Element | null | undefined) => { const g = el?.querySelector<HTMLImageElement>('img[data-siap]'); return g?.currentSrc || g?.src || null; };
+/** Bingkai siaran tanpa CORS hanya bisa dilukis dari kanvas ke kanvas. */
+const kanvasDi = (el: Element | null | undefined) => el?.querySelector<HTMLCanvasElement>('canvas[data-siap]') ?? null;
+const lukis = (dari: HTMLCanvasElement) => (k: HTMLCanvasElement | null) => { if (k) { k.width = dari.width; k.height = dari.height; k.getContext('2d')?.drawImage(dari, 0, 0); } };
 const terlihat = (k: Kotak) => k.left > -k.width * 0.4 && k.left + k.width * 0.6 < window.innerWidth && k.top < window.innerHeight - 20;
 
-interface Bayangan { n: number; id: string; gambar: string | null; dari: Kotak; ke: Kotak; tutup: boolean; bulat: boolean }
+interface Bayangan { n: number; id: string; gambar: string | null; kanvas?: HTMLCanvasElement | null; dari: Kotak; ke: Kotak; tutup: boolean; bulat: boolean }
 /** Bayangan memudar sebelum pegasnya benar-benar diam, supaya siaran di bawahnya cepat terlihat. */
 const LAMA = { buka: 430, tutup: 360 };
 
@@ -31,7 +34,7 @@ function Terbang({ b, onSelesai }: { b: Bayangan; onSelesai: (n: number) => void
       animate={{ ...b.ke, borderRadius: b.tutup ? r : 0, opacity: b.bulat && b.tutup ? 0.2 : 1 }} exit={{ opacity: 0, transition: { duration: 0.18, ease: KURVA.std } }}
       transition={b.tutup ? PEGAS.layout : PEGAS.expand}
     >
-      {b.gambar && <img src={b.gambar} alt="" />}
+      {b.gambar ? <img src={b.gambar} alt="" /> : b.kanvas && <canvas ref={lukis(b.kanvas)} />}
     </motion.div>
   );
 }
@@ -50,7 +53,7 @@ class Pengukur extends Component<{ ids: string[]; onCopot: (id: string, di: Kota
 
 /** `titik` memberi letak satu kamera di layar peta, bila sedang terlihat. */
 export function useMorf(ids: string[], titik: (id: string) => Kotak | null) {
-  const asal = useRef(new Map<string, { dari: Kotak; gambar: string | null }>());
+  const asal = useRef(new Map<string, { dari: Kotak; gambar: string | null; kanvas: HTMLCanvasElement | null }>());
   const [bayangan, setBayangan] = useState<Bayangan[]>([]);
   const n = useRef(0), dulu = useRef<string[]>([]), titikRef = useRef(titik);
   titikRef.current = titik;
@@ -58,7 +61,7 @@ export function useMorf(ids: string[], titik: (id: string) => Kotak | null) {
   /** Dipanggil tepat sebelum kamera dibuka dari kartunya: mengingat dari mana ia berangkat. */
   const berangkat = useCallback((id: string, el: HTMLElement) => {
     const g = el.querySelector('.cd-gambar'), dari = kotak(g);
-    if (dari) asal.current.set(id, { dari, gambar: gambarDi(g) });
+    if (dari) asal.current.set(id, { dari, gambar: gambarDi(g), kanvas: kanvasDi(g) });
   }, []);
   const kunci = ids.join('|');
   useLayoutEffect(() => {
@@ -68,14 +71,14 @@ export function useMorf(ids: string[], titik: (id: string) => Kotak | null) {
       const a = asal.current.get(id), di = a ? null : titikRef.current(id), dari = a?.dari ?? di, ke = bidang(id), gambar = a?.gambar ?? gambarDi(kartu(id));
       asal.current.delete(id);
       tahanGambar(id, gambar);
-      if (dari && ke && !tenang()) tambah({ id, gambar, dari, ke, tutup: false, bulat: !a });
+      if (dari && ke && !tenang()) tambah({ id, gambar, kanvas: a?.kanvas ?? kanvasDi(kartu(id)), dari, ke, tutup: false, bulat: !a });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kunci]);
   const pulang = useCallback((id: string, di: Kotak) => {
     if (tenang()) return;
     const el = kartu(id), k = kotak(el), ada = k && terlihat(k) ? k : null, ke = ada ?? titikRef.current(id) ?? { left: di.left + di.width * 0.3, top: di.top + di.height * 0.4, width: di.width * 0.4, height: di.height * 0.4 };
-    tambah({ id, gambar: gambarDi(el), dari: di, ke, tutup: true, bulat: !ada });
+    tambah({ id, gambar: gambarDi(el), kanvas: kanvasDi(el), dari: di, ke, tutup: true, bulat: !ada });
   }, []);
   const hapus = useCallback((k: number) => setBayangan(b => b.filter(x => x.n !== k)), []);
 
