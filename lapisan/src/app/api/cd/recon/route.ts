@@ -32,13 +32,26 @@ function cocok(sandi: string, [, n, r, p, garam, hash]: RegExpExecArray): Promis
     (galat, ini) => (galat ? tidak(galat) : ya(timingSafeEqual(ini, benar)))));
 }
 
+/** Dibaca paling banyak 2.000 bita. Panjang yang dikirim di kepala permintaan tidak bisa dipegang, dan boleh tidak disebut sama sekali. */
+async function sandiDari(request: Request): Promise<unknown> {
+  const potongan: Uint8Array[] = [];
+  let bita = 0;
+  try {
+    for await (const p of request.body as unknown as AsyncIterable<Uint8Array>) {
+      if ((bita += p.length) > 2000) return null;
+      potongan.push(p);
+    }
+    return (JSON.parse(Buffer.concat(potongan).toString('utf8')) as { sandi?: unknown } | null)?.sandi;
+  } catch { return null; }
+}
+
 export const GET = () => jawab({ siap: !!bacaHash() && !dimatikan(), mati: dimatikan() });
 
 export async function POST(request: Request) {
   const hash = bacaHash();
   if (dimatikan()) return jawab({ sebab: 'mati' }, 403);
   if (!hash) return jawab({ sebab: 'belum' }, 503);
-  const sandi = Number(request.headers.get('content-length')) <= 2000 ? await request.json().then((d: { sandi?: unknown } | null) => d?.sandi, () => null) : null;
+  const sandi = await sandiDari(request);
 
   // Mulai di sini sampai dicatat tidak boleh ada `await`: tebakan yang dikirim bersamaan pun harus terhitung satu per satu.
   const kini = Date.now(), siapa = pengunjung(getClientIp(request)), milik = (salah.get(siapa) ?? []).filter(w => kini - w < JENDELA);
