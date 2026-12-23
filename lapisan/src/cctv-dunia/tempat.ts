@@ -1,15 +1,18 @@
 /**
  * Mencari daerah di Indonesia tanpa menunggu internet: 10 ribu nama daerah (daerah-id.json, dibuat alat/daerah.mjs dari GeoNames)
  * dan titik ramai (titik.ts). Salah satu huruf, singkatan, dan ejaan lain tetap ketemu, dan tiap hasil tahu berapa kamera di
- * dekatnya. Desa, kampung, pantai, dan gunung selebihnya dicari server sendiri (kampung.ts). Nama lain (jalan, gedung, luar
- * negeri) tetap lewat pencarian daring OSIRIS.
+ * dekatnya. Desa, kampung, jalan, mal, stasiun, pantai, dan gunung selebihnya dicari server sendiri (kampung.ts). Nama lain (luar
+ * negeri, toko, alamat) tetap lewat pencarian daring OSIRIS.
  */
 import { jarak, polos, terdekat, type Dekat, type Indeks, type Tujuan } from './kamera';
 import { daftarTitik, radiusTitik, type Kategori } from './titik';
 
-export type JenisTempat = 'titik' | 'provinsi' | 'kota' | 'kabupaten' | 'ibukota' | 'kecamatan' | 'kelurahan' | 'kampung' | 'alam';
-/** Satu jawaban /api/cd/daerah. `gol`: desa, kampung, alam, atau bangunan. */
-export interface KampungMentah { nama: string; bawah: string; lat: number; lng: number; gol: 'd' | 'k' | 'a' | 's'; nilai: number; persis?: true; kira?: true }
+type JenisServer = 'kelurahan' | 'kampung' | 'alam' | 'jalan' | 'simpang' | 'belanja' | 'stasiun' | 'wisata' | 'gedung';
+export type JenisTempat = 'titik' | 'provinsi' | 'kota' | 'kabupaten' | 'ibukota' | 'kecamatan' | JenisServer;
+/** Golongan di kampung-id.gz (GeoNames) dan tempat-id.gz (OpenStreetMap). */
+const GOLONGAN = { d: 'kelurahan', k: 'kampung', a: 'alam', s: 'gedung', r: 'kampung', j: 'jalan', n: 'jalan', x: 'simpang', m: 'belanja', t: 'stasiun', w: 'wisata', g: 'gedung' } as const satisfies Record<string, JenisServer>;
+/** Satu jawaban /api/cd/daerah. */
+export interface KampungMentah { nama: string; bawah: string; lat: number; lng: number; gol: keyof typeof GOLONGAN; nilai: number; persis?: true; kira?: true }
 interface Catatan { nama: string; bawah: string; lat: number; lng: number; jenis: JenisTempat; zoom?: number; kat?: Kategori; sebutan: string[] }
 export interface Tempat extends Omit<Catatan, 'sebutan' | 'zoom'> { zoom: number; /** Kamera di dalam daerahnya. */ jumlah: number; /** Jarak ke kamera terdekat. */ km: number; /** Ketemu lewat ejaan yang mirip, bukan yang sama. */ kira: boolean; /** Namanya sama persis dengan yang dicari. */ persis: boolean }
 
@@ -17,7 +20,8 @@ export interface Tempat extends Omit<Catatan, 'sebutan' | 'zoom'> { zoom: number
 const JENIS: Record<JenisTempat, { bobot: number; zoom: number; radius: number }> = {
   titik: { bobot: 10, zoom: 15, radius: 1.5 }, kota: { bobot: 9, zoom: 12, radius: 10 }, ibukota: { bobot: 8, zoom: 13, radius: 6 }, kabupaten: { bobot: 4, zoom: 10.8, radius: 20 },
   provinsi: { bobot: 6, zoom: 8.2, radius: 90 }, kecamatan: { bobot: 5, zoom: 13, radius: 5 }, kelurahan: { bobot: 2, zoom: 14.2, radius: 2.5 },
-  kampung: { bobot: 0, zoom: 14.4, radius: 2 }, alam: { bobot: 0, zoom: 13.2, radius: 4 },
+  kampung: { bobot: 0, zoom: 14.4, radius: 2 }, alam: { bobot: 0, zoom: 13.2, radius: 4 }, wisata: { bobot: 0, zoom: 14.4, radius: 2.5 },
+  jalan: { bobot: 0, zoom: 14.6, radius: 1.5 }, simpang: { bobot: 0, zoom: 15.4, radius: 1 }, belanja: { bobot: 0, zoom: 15.2, radius: 1.2 }, stasiun: { bobot: 0, zoom: 15, radius: 1.2 }, gedung: { bobot: 0, zoom: 15, radius: 1.2 },
 };
 const HURUF: Record<string, JenisTempat> = { p: 'provinsi', k: 'kota', b: 'kabupaten', i: 'ibukota', c: 'kecamatan', l: 'kelurahan' };
 
@@ -31,12 +35,19 @@ const SINONIM: Record<string, string> = {
   jaksel: 'jakarta selatan', jakbar: 'jakarta barat', jaktim: 'jakarta timur', jakut: 'jakarta utara', jakpus: 'jakarta pusat', tangsel: 'tangerang selatan',
   jabar: 'jawa barat', jateng: 'jawa tengah', jatim: 'jawa timur', sumut: 'sumatera utara', sumbar: 'sumatera barat', sumsel: 'sumatera selatan', kalbar: 'kalimantan barat', kalsel: 'kalimantan selatan', kaltim: 'kalimantan timur',
   kalteng: 'kalimantan tengah', sulsel: 'sulawesi selatan', sulut: 'sulawesi utara', sulteng: 'sulawesi tengah', ntb: 'nusa tenggara barat', ntt: 'nusa tenggara timur', palabuhanratu: 'pelabuhanratu', perahu: 'parahu',
+  jakal: 'jalan kaliurang', suhat: 'soekarno hatta', soehat: 'soekarno hatta',
 };
 /** Kata yang boleh tidak ada di namanya: "cctv macet di puncak" sama dengan "puncak". */
 const ISIAN = new Set('cctv kamera cam webcam macet kemacetan lalu lintas lalin arus kondisi keadaan pantau cek lihat di ke dari arah dan yang ada jalan jl jln live langsung sekitar dekat depan daerah kota kabupaten kab kecamatan kec kelurahan kel desa provinsi prov wisata tempat lokasi area kawasan wilayah hari ini sekarang indonesia'.split(' '));
 
+/** Ejaan baku satu kata beserta ejaan lainnya, untuk dicocokkan dengan nama yang ditulis apa adanya. */
+export const ejaanLain = (k: string): string[] => [k, ...Object.keys(SINONIM).filter(x => SINONIM[x] === k)];
+
 /** Ejaan yang disamakan: huruf kecil, tanpa tanda baca, singkatan dan nama lain diganti. */
 export const rapi = (s: string) => polos(s).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(k => SINONIM[k] ?? k).join(' ');
+
+/** Yang dicari jelas nama jalan: "jl kaliurang", "jalan sudirman", "jakal". */
+export const mauJalan = (s: string) => /(?:^| )(?:jalan|jln|jl) \S/.test(rapi(s));
 
 /** Tanpa kata pengisi: "cctv macet di puncak" menjadi "puncak". */
 export const inti = (s: string) => { const k = rapi(s).split(' '), p = k.filter(x => !ISIAN.has(x)); return (p.length ? p : k).join(' '); };
@@ -133,12 +144,14 @@ export function cariTempat(ix: Indeks | null, q: string, n: number, dekat?: { la
     if (calon.has(i)) continue;
     const c = d.isi[i];
     let jumlah = 0, sah = true, dariNama = 0;
+    const milik: string[] = [];
     for (const w of wajib) {
       const v = perKata.get(w)!.get(i);
-      if (v !== undefined) { jumlah += v; dariNama++; } else if (cocokInduk(w, c.bawah)) jumlah += 0.45; else { sah = false; break; }
+      if (v !== undefined) { jumlah += v; dariNama++; milik.push(w); } else if (cocokInduk(w, c.bawah)) jumlah += 0.45; else { sah = false; break; }
     }
     if (!sah) { calon.set(i, -1); continue; }
-    const persis = c.sebutan.some(s => s === tanya || s === pokoknya), awal = c.sebutan.some(s => s.startsWith(tanya) || s.startsWith(pokoknya));
+    // "cibodas tangerang": yang bernama Cibodas, di Tangerang.
+    const persis = c.sebutan.some(s => s === tanya || s === pokoknya || s === milik.join(' ')), awal = c.sebutan.some(s => s.startsWith(tanya) || s.startsWith(pokoknya));
     if (persis) pas.add(i);
     const bonus = semua.filter(w => !wajib.includes(w) && perKata.get(w)!.get(i) === 1).length * 6;
     calon.set(i, (jumlah / wajib.length) * 40 + (persis ? 34 : awal ? 14 : 0) + bonus + (dariNama === wajib.length ? 4 : 0) - (c.sebutan[0].split(' ').length - 1) * 0.8 + JENIS[c.jenis].bobot);
@@ -168,9 +181,9 @@ export function cariTempat(ix: Indeks | null, q: string, n: number, dekat?: { la
 export function lengkapiKampung(ix: Indeks | null, mentah: KampungMentah[], ada: Tempat[], n: number): Tempat[] {
   const milik = ada.map(t => ({ nama: rapi(t.nama.replace(/^(?:Kota|Kabupaten) (?=\S)/, '')), t })), pakai = new Set<string>();
   return mentah.map(m => {
-    const jenis: JenisTempat = m.gol === 'a' ? 'alam' : m.gol === 'd' ? 'kelurahan' : 'kampung', { jumlah, km } = hitungKamera(ix, m.lat, m.lng, JENIS[jenis].radius);
+    const jenis = GOLONGAN[m.gol], { jumlah, km } = hitungKamera(ix, m.lat, m.lng, JENIS[jenis].radius);
     // Dari sekian Gejayan, yang dicari biasanya yang di kota: di sana kameranya juga paling rapat.
-    return { v: m.nilai + Math.min(14, 2 * Math.log2(1 + hitungKamera(ix, m.lat, m.lng, 8).jumlah)) + (km < 15 ? 3 : 0), t: { nama: m.nama, bawah: m.bawah, lat: m.lat, lng: m.lng, jenis, zoom: JENIS[jenis].zoom, jumlah, km, kira: m.kira === true, persis: m.persis === true } satisfies Tempat };
+    return { v: m.nilai + Math.min(14, 2 * Math.log2(1 + hitungKamera(ix, m.lat, m.lng, 8).jumlah)) + (km < 15 ? 3 : 0) - (m.kira ? 25 : 0), t: { nama: m.nama, bawah: m.bawah, lat: m.lat, lng: m.lng, jenis, zoom: JENIS[jenis].zoom, jumlah, km, kira: m.kira === true, persis: m.persis === true } satisfies Tempat };
   }).sort((a, b) => b.v - a.v).filter(({ t }) => {
     const nama = rapi(t.nama), kunci = `${nama}|${t.bawah}`;
     if (pakai.has(kunci) || milik.some(k => k.nama === nama && jarak(k.t.lat, k.t.lng, t.lat, t.lng) < 7)) return false;
@@ -178,9 +191,9 @@ export function lengkapiKampung(ix: Indeks | null, mentah: KampungMentah[], ada:
   }).slice(0, n).map(({ t }) => t);
 }
 
-/** Yang bernama persis: tempat besar dan titik ramai dulu, lalu desa dan kampung menurut dekatnya kamera. */
-const KECIL = new Set<JenisTempat>(['kelurahan', 'kampung', 'alam']);
-export const kelasPersis = (t: Tempat) => (t.jenis === 'kecamatan' ? 1 : !KECIL.has(t.jenis) ? 0 : t.km < 8 ? 1 : t.km < 25 ? 2 : 3);
+/** Yang bernama persis: tempat besar dan titik ramai dulu, lalu sisanya menurut dekatnya kamera. Jalan paling dulu bila memang jalan yang diketik. */
+const BESAR = new Set<JenisTempat>(['titik', 'provinsi', 'kota', 'kabupaten', 'ibukota']);
+export const kelasPersis = (t: Tempat, cariJalan = false) => (cariJalan && t.jenis === 'jalan' ? (t.km < 25 ? -2 : -1) : t.jenis === 'kecamatan' ? 1 : BESAR.has(t.jenis) ? 0 : t.km < 8 ? 1 : t.km < 25 ? 2 : 3);
 
 /* ── Mendarat ── */
 

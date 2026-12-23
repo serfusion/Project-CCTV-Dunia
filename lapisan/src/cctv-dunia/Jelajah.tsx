@@ -6,7 +6,7 @@
  */
 import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ChevronRight, Dices, Globe, Image as Foto, LoaderCircle, LocateFixed, MapPin, Mountain, Navigation, Search, Video, X } from 'lucide-react';
+import { ArrowLeft, Building2, ChevronRight, Dices, Globe, Image as Foto, LoaderCircle, LocateFixed, MapPin, Mountain, Navigation, Search, Signpost, Video, X, type LucideIcon } from 'lucide-react';
 import { searchPlaces, type GeoResult } from '@/lib/geosearch';
 import { IKON_KATEGORI, tulisKm } from './Baki';
 import { useBahasa } from './bahasa';
@@ -15,7 +15,7 @@ import { KURVA, PEGAS, berurutan } from './gerak';
 import { EJAAN, cariKamera, cariKota, jarak, jenisKamera, judul, kotaDi, polos, rapikan, siapkanCari, type Dekat, type Indeks, type Kamera, type Tujuan } from './kamera';
 import { bendera, kodeNegara, namaNegara } from './negara';
 import { ramai } from './ramai';
-import { cariTempat, inti, kameraDi, kategoriDari, kelasPersis, lengkapiKampung, rapi, siapkanTempat, tujuanKe, type KampungMentah, type Tempat } from './tempat';
+import { cariTempat, inti, kameraDi, kategoriDari, kelasPersis, lengkapiKampung, mauJalan, rapi, siapkanTempat, tujuanKe, type JenisTempat, type KampungMentah, type Tempat } from './tempat';
 import { KATEGORI, type Kategori } from './titik';
 
 interface Props {
@@ -70,6 +70,8 @@ const Cuplikan = memo(function Cuplikan({ daftar, kunci, onKamera }: { daftar: (
 });
 
 const SEKALI = 60;
+/** Selain ini: penanda tempat biasa. */
+const IKON_JENIS: Partial<Record<JenisTempat, LucideIcon>> = { alam: Mountain, jalan: Signpost, gedung: Building2, simpang: IKON_KATEGORI.macet, belanja: IKON_KATEGORI.belanja, stasiun: IKON_KATEGORI.stasiun, wisata: IKON_KATEGORI.wisata };
 /** Yang paling sering dicari orang Indonesia: tulisan di tombolnya, lalu kata yang dicari. */
 const SERING = [['Puncak', 'puncak bogor'], ['Malioboro', 'malioboro'], ['Bandung', 'kota bandung'], ['Jakarta', 'jakarta pusat'], ['Bali', 'provinsi bali'], ['Malang', 'kota malang'], ['Semarang', 'simpang lima semarang'], ['Surabaya', 'kota surabaya']] as const;
 
@@ -145,15 +147,17 @@ export default function Jelajah({ ix, pusat, dekat, fokus, onPergi, onKat, onKam
     }, 110);
     return () => { clearTimeout(h); c.abort(); };
   }, [cari, negara]);
-  const kampungSiap = cari.length < 3 || kampung.untuk === cari, sendiriPas = hasil?.daerah[0]?.persis === true;
+  const kampungSiap = cari.length < 3 || kampung.untuk === cari, jalan = mauJalan(cari);
+  // "jalan bandung" ada di Malang: kota yang senama belum tentu yang dimaksud.
+  const sendiriPas = hasil?.daerah[0]?.persis === true && (!jalan || hasil.daerah[0].jenis === 'titik');
   const daerahnya = useMemo(() => {
     if (!hasil) return [];
     // Sambil menunggu jawaban huruf berikutnya, jawaban yang lama disaring sendiri: barisnya tidak berkedip.
     const p = inti(cari), isi = kampung.untuk === cari ? kampung.isi : cari.length < 3 ? [] : kampung.isi.filter(m => ` ${rapi(m.nama)}`.includes(` ${p}`)).map(({ persis: _, ...m }) => ({ ...m, ...(rapi(m.nama) === p && { persis: true as const }) }));
     const lain = lengkapiKampung(ix, isi, hasil.daerah, sendiriPas ? 3 : 6);
-    const persis = [...hasil.daerah, ...lain].filter(t => t.persis).sort((a, b) => kelasPersis(a) - kelasPersis(b));
+    const persis = [...hasil.daerah, ...lain].filter(t => t.persis).sort((a, b) => kelasPersis(a, jalan) - kelasPersis(b, jalan));
     return [...persis, ...hasil.daerah.filter(t => !t.persis), ...lain.filter(t => !t.persis)].slice(0, 8);
-  }, [hasil, kampung, cari, ix, sendiriPas]);
+  }, [hasil, kampung, cari, ix, sendiriPas, jalan]);
   const teratas: Tempat | undefined = daerahnya[0];
   const cuplikan = useMemo(() => (ix && teratas ? kameraDi(ix, teratas, 14) : []), [ix, teratas]);
   const katDicari = hasil?.kat ?? null;
@@ -221,7 +225,7 @@ export default function Jelajah({ ix, pusat, dekat, fokus, onPergi, onKat, onKam
   const bagianLuar = luar.length > 0 && <div key="luar"><h3>{t('tempat')}</h3><ul>{luar.map(p => <Baris key={`${p.name}${p.lat}${p.lng}`} i={i++} ikon={<Navigation aria-hidden />} nama={p.name} bawah={p.context} onClick={() => onPergi(tujuanKe(ix, { lat: p.lat, lng: p.lng, zoom: 13, nama: p.name }))} />)}</ul></div>;
   const bagianDaerah = daerahnya.length > 0 && (
     <div key="daerah"><h3>{t('daerah')}</h3><ul>{daerahnya.flatMap((d, u) => {
-      const Ikon = d.kat ? IKON_KATEGORI[d.kat] : d.jenis === 'alam' ? Mountain : MapPin, kunci = `${d.nama}|${d.lat}`;
+      const Ikon = d.kat ? IKON_KATEGORI[d.kat] : IKON_JENIS[d.jenis] ?? MapPin, kunci = `${d.nama}|${d.lat}`;
       const baris = <Baris key={kunci} i={i++} ikon={<Ikon className={d.kat ? 'cd-aksen' : undefined} aria-hidden />} nama={d.nama} bawah={d.bawah} angka={jumlahDi(d)} onClick={() => onPergi(tujuanKe(ix, d))} />;
       return u === 0 && cuplikan.length > 0 ? [baris, <Cuplikan key={`c${kunci}`} kunci={kunci} daftar={cuplikan} onKamera={onKamera} />] : [baris];
     })}</ul></div>

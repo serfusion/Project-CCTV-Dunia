@@ -8,9 +8,10 @@
  *                                             danau, air terjun, stasiun, dan bandara
  *
  *   curl -O https://download.geonames.org/export/dump/ID.zip && unzip ID.zip ID.txt
- *   node alat/daerah.mjs ID.txt
+ *   node alat/daerah.mjs ID.txt kabupaten.txt
  *
- * Datanya dari GeoNames (CC BY 4.0, disebut di panel Tentang). Cukup diulang bila ada pemekaran daerah.
+ * kabupaten.txt dari alat/tempat-osm.py: GeoNames sering tidak menyebut kabupaten satu desa, atau salah. Datanya dari GeoNames
+ * (CC BY 4.0) dan batas kabupaten OpenStreetMap (ODbL), disebut di panel Tentang. Cukup diulang bila ada pemekaran daerah.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -18,8 +19,8 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 const AKAR = join(dirname(fileURLToPath(import.meta.url)), '..'), KE = join(AKAR, 'lapisan/public/cctv-dunia/daerah-id.json'), KAMPUNG = join(AKAR, 'lapisan/pelayan/kampung-id.gz');
-const dari = process.argv[2];
-if (!dari) { console.error('Pakai: node alat/daerah.mjs <ID.txt dari GeoNames>'); process.exit(1); }
+const [dari, pembetulan] = process.argv.slice(2);
+if (!pembetulan) { console.error('Pakai: node alat/daerah.mjs <ID.txt dari GeoNames> <kabupaten.txt dari alat/tempat-osm.py>'); process.exit(1); }
 
 const PROVINSI = {
   '01': 'Aceh', 26: 'Sumatera Utara', 24: 'Sumatera Barat', 37: 'Riau', '05': 'Jambi', 32: 'Sumatera Selatan', '03': 'Bengkulu', 15: 'Lampung', 35: 'Bangka Belitung', 40: 'Kepulauan Riau',
@@ -31,7 +32,9 @@ const PROVINSI = {
 const KOTA_BESAR = /Jakarta (?!.*Seribu)|^Kota (?:Bandung|Surabaya|Semarang|Yogyakarta|Surakarta|Bogor|Depok|Bekasi|Tangerang|Tangerang Selatan|Malang|Denpasar|Medan|Makassar|Palembang)$|^Kabupaten (?:Badung|Gianyar|Sleman|Bantul|Bogor|Bandung Barat)$/;
 
 const baris = readFileSync(dari, 'utf8').split('\n').map(l => l.split('\t')).filter(c => c.length > 14)
-  .map(c => ({ nama: c[1].replace(/\s+/g, ' ').trim(), lat: +c[4], lng: +c[5], jenis: c[7], prov: c[10], kab: c[11], jiwa: +c[14] || 0, lain: c[3].split(',') }));
+  .map(c => ({ id: c[0], nama: c[1].replace(/\s+/g, ' ').trim(), lat: +c[4], lng: +c[5], jenis: c[7], prov: c[10], kab: c[11], jiwa: +c[14] || 0, lain: c[3].split(',') }));
+const betul = new Map(readFileSync(pembetulan, 'utf8').split('\n').filter(Boolean).map(l => l.split(' ')).map(([id, prov, kab]) => [id, { prov, kab }]));
+for (const b of baris) { const k = betul.get(b.id); if (k) Object.assign(b, k); }
 const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lng - b.lng) * 111.2 * Math.cos((a.lat * Math.PI) / 180));
 
 /* ── Kabupaten dan kota ── */
@@ -47,7 +50,7 @@ for (const b of baris) if (b.jenis === 'ADM2' && b.kab && !KAB.has(`${b.prov}|${
 // Letaknya di ibu kotanya, bukan di titik tengah wilayahnya yang sering hutan atau laut.
 for (const b of baris) if (['PPLC', 'PPLA', 'PPLA2'].includes(b.jenis) && b.kab) { const k = KAB.get(`${b.prov}|${b.kab}`); if (k && !k.ibu && km(k, b) < 90) Object.assign(k, { ibu: b.nama, lat: b.lat, lng: b.lng }); }
 
-/* ── Kecamatan: GeoNames jarang menyebut kabupatennya, jadi ditentukan dari permukiman di sekitarnya ── */
+/* ── Kabupaten tiap desa dan kecamatan: tertulis di datanya, atau ditentukan dari permukiman di sekitarnya ── */
 const petak = new Map(), P = 20, kunci = (i, j) => i * 100_000 + j;
 for (const b of baris) if (b.kab && KAB.has(`${b.prov}|${b.kab}`) && /^(?:PPL|PPLX|PPLA3|PPLA4|ADM4)$/.test(b.jenis)) {
   const k = kunci(Math.floor(b.lat * P), Math.floor(b.lng * P)); const d = petak.get(k); if (d) d.push(b); else petak.set(k, [b]);
@@ -65,6 +68,7 @@ function induk(b, bebas = false) {
   }
   return [...suara].sort((x, y) => y[1] - x[1])[0]?.[0] ?? (bebas ? null : induk(b, true));
 }
+const milik = b => (KAB.has(`${b.prov}|${b.kab}`) ? `${b.prov}|${b.kab}` : induk(b));
 const pusat = new Map();
 for (const b of baris) if (/^PPLA?[23]?$|^PPLX$/.test(b.jenis)) { const n = b.nama.toLowerCase(); const d = pusat.get(n); if (d) d.push(b); else pusat.set(n, [b]); }
 const URUT = { PPLA: 0, PPLA2: 0, PPLA3: 1, PPL: 2, PPLX: 3 };
@@ -84,14 +88,14 @@ for (const k of KAB.values()) tambah(k.nama, PROVINSI[k.prov] ?? 'Indonesia', /^
 const bersih = n => n.replace(/^(?:Kecamatan|Kec\.?|Distrik|Kelurahan|Kalurahan|Desa|Kel\.?) (?=\S{3})/i, '').replace(/ (?:Sub-?district|District)$/i, '').replace(/^(North|South|East|West|Central) (.+)$/, (_, a, x) => `${x} ${ARAH[a]}`);
 let yatim = 0;
 for (const b of baris) if (b.jenis === 'ADM3') {
-  const i = induk(b), k = i && KAB.get(i), n = bersih(b.nama); if (!k) { yatim++; continue; }
+  const i = milik(b), k = i && KAB.get(i), n = bersih(b.nama); if (!k) { yatim++; continue; }
   tambah(n, `${k.nama}, ${PROVINSI[k.prov]}`, letak(b, n, 9), 'c');
 }
 // Ibu kota kabupaten yang namanya bukan nama kecamatan.
 for (const k of KAB.values()) if (k.ibu && ![...'ck'].some(j => ada.has(`${k.ibu}|${k.nama}, ${PROVINSI[k.prov]}|${j}`)) && !k.nama.endsWith(` ${k.ibu}`)) tambah(k.ibu, `${k.nama}, ${PROVINSI[k.prov]}`, k, 'i');
 const besar = [...KAB.values()].filter(k => KOTA_BESAR.test(k.nama));
 for (const b of baris) if (b.jenis === 'ADM4' && besar.some(k => km(k, b) < 45)) {
-  const k = KAB.get(induk(b)); if (!k || !KOTA_BESAR.test(k.nama)) continue;
+  const k = KAB.get(milik(b)); if (!k || !KOTA_BESAR.test(k.nama)) continue;
   const n = bersih(b.nama), ind = `${k.nama}, ${PROVINSI[k.prov]}`; if (!ada.has(`${n}|${ind}|c`)) tambah(n, ind, b, 'l');
 }
 const json = JSON.stringify({ v: 1, induk: indukNama, isi: isi.join(';') });
@@ -106,11 +110,10 @@ const GOLONGAN = { ADM4: 'd', PPLA4: 'd', PPL: 'k', PPLX: 'k', PPLL: 'k', BCH: '
 const asli = n => n.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim();
 const indukKampung = [], nomorKampung = new Map(), kampung = [], senama = new Map();
 for (const b of baris.filter(b => GOLONGAN[b.jenis]).sort((x, y) => (URUT[x.jenis] ?? 4) - (URUT[y.jenis] ?? 4))) {
-  const n = asli(bersih(b.nama)), kab = `${b.prov}|${b.kab}`; if (n.length < 3 || n.length > 48) continue;
+  const n = asli(bersih(b.nama)), k = KAB.get(milik(b) ?? ''); if (!k || n.length < 3 || n.length > 48) continue;
   // Desa dan kampung yang senama di tempat yang sama cukup satu.
   const d = senama.get(n), dekat = d?.find(x => km(x, b) < (GOLONGAN[b.jenis] === 'd' ? 4 : 1.6));
   if (dekat) { if (GOLONGAN[b.jenis] === 'd') dekat.gol = 'd'; continue; }
-  const k = KAB.get(KAB.has(kab) ? kab : induk(b) ?? ''); if (!k) continue;
   const di = `${k.nama}, ${PROVINSI[k.prov]}`; if (!nomorKampung.has(di)) { nomorKampung.set(di, indukKampung.length); indukKampung.push(di); }
   const x = { n, lat: b.lat, lng: b.lng, gol: GOLONGAN[b.jenis], induk: nomorKampung.get(di) };
   kampung.push(x); if (d) d.push(x); else senama.set(n, [x]);

@@ -64,11 +64,11 @@ const terpasang = [];
 for (const j of ['/docs', '/privacy', '/api/mcp', '/api/sdk/stream', '/api/entity/expand?type=country&id=Indonesia', '/api/ai/briefing']) if ((await tanya(j)).kode !== 404) terpasang.push(j);
 cek('dokumentasi dan API pengembang tidak dipasang', !terpasang.length, terpasang.join(', '));
 
-// Kamera kota di Indonesia (lapisan/pelayan/indonesia.cjs), dan pencari desa sampai kampung di server sendiri (kampung.ts).
+// Kamera kota di Indonesia (lapisan/pelayan/indonesia.cjs), dan pencari kampung, jalan, dan perumahan di server sendiri (kampung.ts).
 const indonesia = await ambil('/api/cd/indonesia').then(r => r.json()).catch(() => null);
 cek('Indonesia: kamera kota dan tempat wisata', (indonesia?.kamera?.length ?? 0) >= 400, `${indonesia?.kamera?.length ?? 0} kamera`);
 const cari = q => ambil(`/api/cd/daerah?q=${encodeURIComponent(q)}`).then(r => r.json()).then(j => j.hasil ?? [], () => []);
-for (const [q, daerah] of [['seturan', 'Sleman'], ['sawojajar malang', 'Malang'], ['tebet barat', 'Jakarta Selatan']]) { const [h] = await cari(q); cek(`Indonesia: kampung "${q}"`, h?.persis === true && h.bawah.includes(daerah), h ? `${h.nama}, ${h.bawah}` : 'tidak ketemu'); }
+for (const [q, daerah] of [['seturan', 'Sleman'], ['sawojajar malang', 'Malang'], ['tebet barat', 'Jakarta Selatan'], ['jl kaliurang', 'Sleman'], ['gading serpong', 'Tangerang']]) { const [h] = await cari(q); cek(`Indonesia: mencari "${q}"`, h?.persis === true && h.bawah.includes(daerah), h ? `${h.nama}, ${h.bawah}` : 'tidak ketemu'); }
 
 /* ── Peramban ── */
 const b = await chromium.launch({ channel: process.env.PERAMBAN || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

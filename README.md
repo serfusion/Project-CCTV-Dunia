@@ -19,8 +19,8 @@ password). Tampilannya dibuat ulang supaya halus dan mudah dipakai, dan mesinnya
 
 - **Dunia dulu.** Halaman terbuka pada seluruh bumi yang berputar pelan, dengan pilihan kamera dari berbagai negara yang berganti
   tiap hari. Tombol bola dunia (atau `R`) kembali ke sana dari mana saja.
-- **Cari daerah, langsung lihat kameranya.** Ketik nama daerah apa pun di Indonesia, sampai desa dan kampung (salah satu huruf pun tidak
-  apa-apa), dan kamera terdekatnya langsung muncul. Tersedia juga pilihan titik macet, alun-alun, mal dan pasar, wisata, dan stasiun:
+- **Cari daerah, langsung lihat kameranya.** Ketik nama daerah apa pun di Indonesia, sampai desa, kampung, jalan, perumahan, dan mal
+  (salah satu huruf pun tidak apa-apa), dan kamera terdekatnya langsung muncul. Tersedia juga pilihan titik macet, alun-alun, mal dan pasar, wisata, dan stasiun:
   Simpang Gadog, Puncak, Malioboro, Simpang Lima, dan 240 lainnya. Kameranya dari puluhan portal resmi pemerintah daerah dan kanal
   YouTube pemiliknya; tempat yang belum punya kamera dibuka dengan peta lalu lintas Waze.
 - **Kamera di depan.** Begitu peta didekati, deretan di bawah berisi kamera terdekat dari tengah layar; yang disorot memutar

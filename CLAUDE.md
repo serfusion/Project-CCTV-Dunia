@@ -79,9 +79,12 @@ kameranya sendiri:
   Pemutarnya jangan ditaruh di kartu kecil (aturan YouTube: paling kecil 200×200, satu yang berputar).
 - **Titik macet, alun-alun, mal, wisata, stasiun**: satu baris per titik di `titik.ts`; kameranya dicari sendiri dari yang terdekat
   (`ramai.ts`).
-- **Cari daerah**: provinsi sampai kecamatan di peramban (`tempat.ts`, `daerah-id.json`), 342 ribu desa, kampung, pantai, dan gunung di
-  server sendiri (`kampung.ts`, `/api/cd/daerah`). Keduanya dari GeoNames lewat `alat/daerah.mjs`. Jalan dan gedung lewat pencarian
-  daring OSIRIS, yang kadang tidak menjawab.
+- **Cari daerah**: provinsi sampai kecamatan di peramban (`tempat.ts`, `daerah-id.json`); 342 ribu desa, kampung, pantai, dan gunung
+  (`kampung-id.gz`, GeoNames, `alat/daerah.mjs`) serta 160 ribu jalan, perumahan, simpang, mal, dan stasiun (`tempat-id.gz`,
+  OpenStreetMap, `alat/tempat-osm.py`) di server sendiri (`kampung.ts`, `/api/cd/daerah`). Pencarian daring OSIRIS
+  (`/api/geosearch`) menjawab 503 dari VPS (23 Des 2026), jadi jangan diandalkan untuk Indonesia.
+- **Kamera yang sama** di daftar OSIRIS dan di daftar kita cukup tampil sekali (`tanpaKembar` di `kamera.ts`): OSIRIS mulai menambah
+  kota di Indonesia (Magelang).
 - **Keadaan macet** tempat mana pun: peta langsung Waze (`Macet.tsx`), dengan jalan pintas ke Google Maps.
 - Izin pemiliknya dihormati: Banyumas melarang siarannya disalin (`tanpaSalin`: hanya diputar), Kabupaten Magelang, Jambi, dan Salatiga
   hanya boleh ditonton di situsnya (`TAUTAN`). Kunci API dan login yang tercecer di halaman orang jangan dipakai atau disalin.
