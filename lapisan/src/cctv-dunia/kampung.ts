@@ -1,6 +1,6 @@
 /**
  * Semua desa, kampung, jalan, perumahan, simpang, mal, pasar, stasiun, pantai, dan gunung di Indonesia: 342 ribu nama dari GeoNames
- * (kampung-id.gz, dibuat alat/daerah.mjs) dan 160 ribu dari OpenStreetMap (tempat-id.gz, dibuat alat/tempat-osm.py). Terlalu besar
+ * (kampung-id.gz, dibuat alat/daerah.mjs) dan 167 ribu dari OpenStreetMap (tempat-id.gz, dibuat alat/tempat-osm.py). Terlalu besar
  * untuk diunduh peramban, jadi dicari di server sendiri: satu teks panjang yang dipindai, beberapa milidetik tiap pencarian, tanpa
  * bertanya ke layanan peta mana pun.
  */
@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
 import { bacaIndonesia, type HasilIndonesia } from './indonesia-server';
-import { ejaanLain, inti, mauJalan, mirip, rapi, type KampungMentah } from './tempat';
+import { ejaanLain, inti, kotaBesar, mauJalan, mirip, rapi, type KampungMentah } from './tempat';
 
 const FOLDER = process.env.CCTV_KAMPUNG_FOLDER || process.cwd();
 const himpun = (s: string) => new Set(s.split(' '));
@@ -63,6 +63,9 @@ function kataDari(s: string): string[] {
 interface Kata { ejaan: string[]; /** Boleh tidak ada di namanya. */ lepas: boolean; gelar: boolean }
 interface Temuan { nilai: number; persis?: boolean; kira?: boolean }
 
+/** Ada di nama kabupaten atau provinsinya. Satu dua huruf tidak dihitung: "m" pada "blok m" bukan Malang. */
+const diDaerah = (di: string, t: Kata) => t.ejaan.some(v => v.length > 2 && di.includes(` ${v}`));
+
 /** Seberapa cocok satu nama. Kata yang tidak ada di namanya harus ada di nama kabupaten atau provinsinya ("seturan sleman"). */
 function cocokkan(nama: string[], di: string, tanya: Kata[]): Temuan | null {
   const pakai = new Set<number>();
@@ -76,7 +79,7 @@ function cocokkan(nama: string[], di: string, tanya: Kata[]): Temuan | null {
       if (m > terbaik) { terbaik = m; letak = i; }
     }
     if (terbaik) { pakai.add(letak); mutu += terbaik; n++; if (letak < lalu) potong += 1.5; lalu = letak; }
-    else if (t.ejaan.some(v => di.includes(` ${v}`))) continue;
+    else if (diDaerah(di, t)) continue;
     else if (t.gelar) potong += 1;
     else if (t.lepas) { potong += 8; hilang = true; }
     else return null;
@@ -91,7 +94,7 @@ function pindai(d: Daftar, tanya: Kata[], cariJalan: boolean): Map<number, Temua
   const temu = new Map<number, Temuan>(), wajib = tanya.some(t => !t.lepas) ? tanya.filter(t => !t.lepas) : tanya;
   const nomor = (di: number) => { let a = 0, b = d.n; while (b - a > 1) { const t = (a + b) >> 1; if (d.mulai[t] <= di) a = t; else b = t; } return a; };
   // Cukup menelusuri satu kata yang pasti ada di namanya, bukan di nama kabupatennya; bila semuanya bisa keduanya, satu per satu.
-  const bebas = wajib.filter(t => !d.diRapi.some(x => t.ejaan.some(v => x.includes(` ${v}`)))).sort((a, b) => b.ejaan[0].length - a.ejaan[0].length);
+  const bebas = wajib.filter(t => !d.diRapi.some(x => diDaerah(x, t))).sort((a, b) => b.ejaan[0].length - a.ejaan[0].length);
   for (const t of bebas.length ? bebas.slice(0, 1) : wajib) for (const v of t.ejaan) {
     // "sum" ada di puluhan ribu nama: kata sependek itu harus di awal namanya, atau utuh.
     const pendek = v.length < 4 && tanya.length === 1;
@@ -123,7 +126,7 @@ export async function cariKampung(q: string, dekat: { lat: number; lng: number }
   });
   const urut = temuan.flatMap((temu, u) => { const d = semua[u]; return [...temu].map(([i, h]) => {
     const lat = d.lat[i] / 1000 - 12, lng = d.lng[i] / 1000 + 94, jauh = dekat ? Math.hypot(lat - dekat.lat, lng - dekat.lng) * 111 : 0;
-    const bobot = Number(d.bobot[i] || 0) + ('krjn'.includes(d.gol[i]) ? 0 : 1.5) + (kamera.has(nomorPetak(lat, lng)) ? 7 : 0) + (dekat ? Math.max(0, 8 - jauh / 12) : 0);
+    const bobot = Number(d.bobot[i] || 0) + ('krjn'.includes(d.gol[i]) ? 0 : 1.5) + (kamera.has(nomorPetak(lat, lng)) ? 7 : 0) + kotaBesar(d.di[d.induk[i]]) + (dekat ? Math.max(0, 8 - jauh / 12) : 0);
     return { d, i, h, lat, lng, nilai: h.nilai + (h.persis ? 20 : 0) + bobot - (d.mulai[i + 1] - d.mulai[i]) * 0.05 };
   }); }).sort((a, b) => b.nilai - a.nilai);
   // Jalan panjang tercatat di beberapa titik, dan satu kabupaten bisa punya belasan Krajan: masing-masing cukup yang teratas.

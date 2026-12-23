@@ -52,6 +52,9 @@ export const mauJalan = (s: string) => /(?:^| )(?:jalan|jln|jl) \S/.test(rapi(s)
 /** Tanpa kata pengisi: "cctv macet di puncak" menjadi "puncak". */
 export const inti = (s: string) => { const k = rapi(s).split(' '), p = k.filter(x => !ISIAN.has(x)); return (p.length ? p : k).join(' '); };
 
+/** Dari yang senama, yang di kota besar biasanya yang dicari ("cawang", "jalan thamrin"), walau di sana kameranya sedikit. */
+export const kotaBesar = (bawah: string) => (/\bJakarta\b/.test(bawah) ? 10 : /^Kota (?:Surabaya|Bandung|Medan|Semarang|Makassar|Yogyakarta|Denpasar)\b/.test(bawah) ? 4 : 0);
+
 /** Sama kecuali satu huruf: tertukar, lebih, kurang, atau dua huruf yang terbalik. */
 export function mirip(a: string, b: string): boolean {
   if (a === b) return true;
@@ -193,7 +196,7 @@ export function lengkapiKampung(ix: Indeks | null, mentah: KampungMentah[], ada:
 
 /** Yang bernama persis: tempat besar dan titik ramai dulu, lalu sisanya menurut dekatnya kamera. Jalan paling dulu bila memang jalan yang diketik. */
 const BESAR = new Set<JenisTempat>(['titik', 'provinsi', 'kota', 'kabupaten', 'ibukota']);
-export const kelasPersis = (t: Tempat, cariJalan = false) => (cariJalan && t.jenis === 'jalan' ? (t.km < 25 ? -2 : -1) : t.jenis === 'kecamatan' ? 1 : BESAR.has(t.jenis) ? 0 : t.km < 8 ? 1 : t.km < 25 ? 2 : 3);
+export const kelasPersis = (t: Tempat, cariJalan = false) => (cariJalan && t.jenis === 'jalan' ? (t.km < 25 ? -2 : -1) : t.jenis === 'kecamatan' ? 1 : BESAR.has(t.jenis) ? 0 : t.km < 8 || kotaBesar(t.bawah) ? 1 : t.km < 25 ? 2 : 3);
 
 /* ── Mendarat ── */
 

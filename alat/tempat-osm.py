@@ -208,7 +208,7 @@ def gabung(kerja):
     butir = set()
     for f in sorted(os.listdir(kerja)):
         if not f.endswith('.json.gz'): continue
-        butir.update(('x' if h[0] == 's' else h[0], *h[1:]) for h in json.load(gzip.open(os.path.join(kerja, f), 'rt', encoding='utf-8'))['hasil'])
+        butir.update(tuple(h) for h in json.load(gzip.open(os.path.join(kerja, f), 'rt', encoding='utf-8'))['hasil'])
     butir = sorted(butir); lat = np.array([x[2] for x in butir]); lng = np.array([x[3] for x in butir]); induk = np.full(len(butir), -1)
 
     # Kabupatennya: batas di OpenStreetMap, dinamai menurut desa-desa di dalamnya supaya sama dengan kampung-id.gz.
@@ -238,7 +238,7 @@ def gabung(kerja):
             if any(dekat(la, ln, x[0], x[1], 1.5) for x in pakai) or any(dekat(la, ln, latK[k], lngK[k], 2.5) for k in adaK.get(kunci, ())): continue
             pakai.append((la, ln)); hasil.append((n, la, ln, d, j, 4 if v < 0 else 0))
     for (kunci, d, pakaiJalan), isi in jalan.items():
-        nama = max({x[3] for x in isi}, key=lambda n: sum(abs(x[2]) for x in isi if x[3] == n))
+        nama = max(sorted({x[3] for x in isi}), key=lambda n: sum(abs(x[2]) for x in isi if x[3] == n))
         for panjang, besar, letak in sorted(ruas(isi), reverse=True)[:3]:
             if besar < 0.3 and panjang < 0.6: continue
             hasil += [(nama, la, ln, d, 'j' if pakaiJalan else 'n', min(9, round(2 * math.log2(1 + besar)))) for la, ln in letak]
