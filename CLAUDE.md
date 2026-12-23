@@ -41,6 +41,9 @@ di superfal-dev.com). Komentar, nama fungsi, dan commit di repo ini berbahasa In
    node alat/uji-asap.mjs http://127.0.0.1:4310 --foto .rakit/foto
    ```
    Lihat fotonya. Bila `gaya.css` berubah, jalankan sekali lagi dengan `--tandai` (memperbarui `lapisan/jangkar.json`).
+   Di Claude Code versi web kontainernya perlu sertifikat jaringan di sana; tanpa itu hampir semua sumber kamera gagal dan uji
+   katalognya tidak lolos. Awali `alat/jalankan.sh` dengan
+   `UJI_DOCKER_ARGS="-v /root/.ccr/ca-bundle.crt:/ca.crt:ro -e NODE_EXTRA_CA_CERTS=/ca.crt"`.
 4. Sesudah menyentuh `tambalan.mjs`: `node alat/uji-tambalan.mjs <klon OSIRIS> 150` memutar ulang tambalan pada 150 commit OSIRIS
    terakhir. Yang wajib harus lolos di semuanya.
 
@@ -55,6 +58,7 @@ aksen biru `#7aa2ff`. Tiap ketukan harus terasa langsung dijawab.
 - `middleware.ts` menolak `/api/osint`, `/api/scanner`, dan `/api/chain` tanpa tanda itu. Alat RECON baru dari OSIRIS yang memakai
   alamat lain harus ditambahkan ke `matcher` di sana dan `DIJAGA` di `kunci.ts`; uji peramban mencatatnya bila luput.
 - `kunci.ts` menyimpan tandanya hanya di memori halaman: hilang saat halaman dimuat ulang atau ditutup, dan sesudah ditinggal 5 menit.
+  Di situ juga alamat lengkap yang ditempel dipangkas menjadi nama situsnya; dari `middleware.ts` perubahannya tidak sampai ke alatnya.
 - Di VPS password diketik pemilik lewat `deploy/superfal/cctv-dunia/sandi-recon.sh` (repo `serfusion/portofolio`). Di kontainer uji
   (`alat/jalankan.sh`) passwordnya `sandi-uji`.
 
@@ -68,8 +72,9 @@ Kontainer kita di VPS tidak bisa menjangkau layanan lain, jadi yang dibutuhkan s
   mengarahkannya. Tanpa ini tiap pengunjung menyalin 28 MB dan 40 orang sekaligus mematikan kontainer 1 GB. Tambahkan parameter apa
   pun (mis. `&asli`) untuk melihat jawaban situsnya sendiri.
 - Setelan di `/etc/superfal/cctv-dunia.env`: `CCTV_RECON_SANDI` (hash password RECON), dan yang pilihan: `CCTV_RECON=0` (mematikan
-  RECON sama sekali), `CLOUDFLARE_API_TOKEN` (lapisan Internet padam dan Asal serangan; tersembunyi tanpa itu), `AIS_API_KEY` (kapal langsung),
-  `SHODAN_API_KEY` (rincian port), `ETHERSCAN_API_KEY` dan `HELIUS_API_KEY` (dompet kripto). Daftar lengkap: `osiris/.env.example`.
+  RECON sama sekali), `CLOUDFLARE_API_TOKEN` (lapisan Internet padam dan Asal serangan; tersembunyi tanpa itu), `AIS_API_KEY`
+  (kapal langsung), `SHODAN_API_KEY` (rincian port), `ETHERSCAN_API_KEY` dan `HELIUS_API_KEY` (dompet kripto). Daftar lengkap:
+  `osiris/.env.example`.
 
 ## Sinkron gagal (issue berlabel `sinkron-gagal`)
 Situsnya tetap hidup dengan versi lama, jadi tidak perlu tergesa. Buka rincian Actions di issue itu, lalu ulangi di sini:
