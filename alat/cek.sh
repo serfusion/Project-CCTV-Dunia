@@ -18,8 +18,9 @@ if [ "${GITHUB_EVENT_NAME:-schedule}" = schedule ]; then
   read -r KAPAN GAGAL <<<"$(gh issue list --label sinkron-gagal --state open --json title,updatedAt --jq '.[0] // empty | .updatedAt + " " + .title')" || true
   # GitHub hanya menyimpan satu yang menunggu giliran, jadi jadwal bisa menggeser dorongan yang sedang antre. Dibandingkan dengan
   # tag, bukan rilisnya: rilis yang sengaja dihapus untuk kembali ke versi lama tidak dibangun lagi (tagnya tetap ada).
-  TAG="$(git ls-remote --tags --sort=-v:refname origin 'v*' | sed -n '1s|.*refs/tags/||p')"
-  BELUM="$(gh api "repos/$GITHUB_REPOSITORY/compare/$TAG...$(git rev-parse HEAD)" --jq '[.files[].filename | select(endswith(".md") | not)] | length' || true)"
+  TAG="$(git ls-remote --tags --sort=-v:refname origin 'v*' | sed -n '1s|.*refs/tags/||p' || true)"
+  BELUM=0   # tidak terbaca = dianggap tidak ada; jadwal berikutnya memeriksanya lagi
+  [ -z "$TAG" ] || BELUM="$(gh api "repos/$GITHUB_REPOSITORY/compare/$TAG...$(git rev-parse HEAD)" --jq '[.files[].filename | select(endswith(".md") | not)] | length' || true)"
   [[ "$BELUM" =~ ^[0-9]+$ ]] || BELUM=0
   if [ -n "$GAGAL" ]; then
     if [[ "$GAGAL" == *"${BARU:0:7}"* ]] && [ $(($(date +%s) - $(date -d "$KAPAN" +%s))) -lt 21000 ]; then PERLU=false; fi
